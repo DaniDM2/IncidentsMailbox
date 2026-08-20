@@ -1,0 +1,12 @@
+---
+description: Hexagonal architecture conventions for Mailbox
+alwaysApply: true
+---
+
+# Hexagonal architecture
+
+- `backend/src/domain`: entities, repository ports (interfaces), and use-case services. No Express, Prisma, or HTTP here.
+- `backend/src/application`: driving adapters (controllers) that call domain services.
+- `backend/src/infrastructure`: driven adapters (Prisma repositories, Express server, external APIs).
+- Dependency rule: domain depends on nothing; application depends on domain; infrastructure implements domain ports.
+- Prefer adding a new domain service + port before reaching into Prisma from a controller.
