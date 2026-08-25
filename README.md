@@ -45,6 +45,7 @@ cp ../.env.example ../.env   # si aún no existe
 npm install
 npx prisma generate
 npx prisma migrate deploy
+npx prisma db seed
 npm run dev
 ```
 
@@ -61,3 +62,17 @@ Vite hace proxy de `/health` hacia `http://localhost:3000`.
 ## Health check
 
 `GET /health` responde `{ status, database }`. Si PostgreSQL no responde, el status HTTP es `503`.
+
+## Auth
+
+- `POST /auth/login` — `{ email, password }` → cookie `mailbox_token` + usuario
+- `POST /auth/logout` — borra la cookie
+- `GET /auth/me` — sesión actual (requiere cookie)
+
+Usuarios de ejemplo (tras `npx prisma db seed`):
+
+| Email | Password | Rol |
+|---|---|---|
+| `ciudadano@mailbox.local` | `ciudadano123` | CITIZEN |
+| `tecnico@mailbox.local` | `tecnico123` | TECHNICIAN |
+| `admin@mailbox.local` | `admin123` | ADMIN |

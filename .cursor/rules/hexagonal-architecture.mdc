@@ -1,8 +1,7 @@
 ---
 description: Hexagonal architecture conventions for Mailbox
-alwaysApply: true
+alwaysApply: false
 ---
-
 # Hexagonal architecture
 
 - `backend/src/domain`: entities, repository ports (interfaces), and use-case services. No Express, Prisma, or HTTP here.

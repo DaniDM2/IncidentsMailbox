@@ -1,0 +1,42 @@
+---
+description: Require automated test suites for new features, runnable via npm test
+alwaysApply: false
+---
+# Automated tests for new features
+
+When adding or changing a feature (API, domain service, auth, UI flow, etc.), ship an **automated** test suite in the same change. Ad-hoc terminal smoke scripts (PowerShell `Invoke-RestMethod`, curl, manual browser checks) are for quick debugging only — they do **not** replace tests.
+
+## Requirements
+
+- Add tests under the package that owns the feature (`backend/` or `frontend/`).
+- Wire a single entry command: **`npm test`** in that package (add the script if missing).
+- Prefer **Vitest** for TypeScript in this repo unless the package already uses another runner.
+- Tests must be deterministic, exit non-zero on failure, and not depend on a manually started `tsx watch` process when avoidable.
+
+## Backend (hexagonal)
+
+- **Domain**: unit-test use-case services with fake/in-memory ports (no Express, no Prisma, no real HTTP).
+- **HTTP / adapters**: integration tests that hit the app (e.g. `supertest` against the Express app) for status codes, cookies/session, and error cases.
+- Colocate or mirror source layout, e.g. `backend/src/domain/services/AuthService.test.ts` and/or `backend/src/infrastructure/web/auth.http.test.ts`.
+- Cover happy path **and** failure paths (unauthorized, validation, bad credentials).
+
+## Frontend
+
+- Component/hook unit tests for interactive UI; prefer Testing Library + Vitest.
+- Do not treat “open the page and click” as the suite unless Playwright (or similar) is set up and runnable via `npm test` / a documented `npm run test:e2e`.
+
+## Definition of done
+
+A feature is incomplete until:
+
+1. Automated tests for the new behavior exist.
+2. `npm test` runs them in the relevant package.
+3. The agent has run `npm test` (or reports why it could not) before claiming the feature is done.
+
+```text
+# ❌ BAD — only this
+Invoke-RestMethod http://localhost:3001/auth/login ...
+
+# ✅ GOOD — committed tests + package script
+cd backend && npm test
+```

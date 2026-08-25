@@ -1,7 +1,76 @@
+import { useEffect, useState } from "react";
 import { HomePage } from "./pages/HomePage";
+import { LoginPage } from "./pages/LoginPage";
+import { fetchMe, type AuthUser } from "./services/auth";
+
+type SessionState =
+  | { kind: "loading" }
+  | { kind: "anonymous" }
+  | { kind: "authenticated"; user: AuthUser }
+  | { kind: "error"; message: string };
 
 function App() {
-  return <HomePage />;
+  const [session, setSession] = useState<SessionState>({ kind: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void fetchMe()
+      .then((user) => {
+        if (cancelled) return;
+        setSession(
+          user
+            ? { kind: "authenticated", user }
+            : { kind: "anonymous" },
+        );
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setSession({
+            kind: "error",
+            message:
+              error instanceof Error
+                ? error.message
+                : "No se pudo comprobar la sesión",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (session.kind === "loading") {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
+        <p className="text-[var(--muted)]">Cargando sesión…</p>
+      </main>
+    );
+  }
+
+  if (session.kind === "error") {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
+        <p className="text-[var(--bad)]">{session.message}</p>
+      </main>
+    );
+  }
+
+  if (session.kind === "anonymous") {
+    return (
+      <LoginPage
+        onLoggedIn={(user) => setSession({ kind: "authenticated", user })}
+      />
+    );
+  }
+
+  return (
+    <HomePage
+      user={session.user}
+      onLoggedOut={() => setSession({ kind: "anonymous" })}
+    />
+  );
 }
 
 export default App;
