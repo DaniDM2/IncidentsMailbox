@@ -1,0 +1,7 @@
+---
+description: Document new use cases in docs/features with diagrams (see docs/AGENTS.md)
+alwaysApply: false
+---
+# Use-case docs
+
+After a **new** use case: `docs/features/{context}/use-cases/{name}.md` following `docs/AGENTS.md`. Skip refactors and bugfixes.

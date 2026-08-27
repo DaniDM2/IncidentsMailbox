@@ -1,0 +1,17 @@
+---
+description: TDD, npm test, and clean code standards
+alwaysApply: true
+---
+# Project standards
+
+## Tests
+
+- TDD: failing test → minimal code → refactor. All layers; do not implement first then test.
+- Own package + `npm test` (Vitest). Deterministic; cover success and failure paths.
+- Domain: in-memory fakes. HTTP: app integration (e.g. supertest). Frontend: Testing Library.
+- Curl / Invoke-RestMethod smoke checks do not replace tests. Run `npm test` before claiming done.
+
+## Clean code
+
+- Prefer descriptive names and strong TypeScript types over comments.
+- No method/class comments that narrate code. Comment only non-obvious constraints (security, invariants, workarounds).

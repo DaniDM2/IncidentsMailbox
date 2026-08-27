@@ -1,6 +1,5 @@
 ---
-description: Hexagonal architecture conventions for Mailbox
-alwaysApply: false
+alwaysApply: true
 ---
 # Hexagonal architecture
 
