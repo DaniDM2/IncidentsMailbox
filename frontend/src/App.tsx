@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { fetchMe, type AuthUser } from "./services/auth";
@@ -8,6 +10,27 @@ type SessionState =
   | { kind: "anonymous" }
   | { kind: "authenticated"; user: AuthUser }
   | { kind: "error"; message: string };
+
+function AuthenticatedApp({
+  user,
+  onLoggedOut,
+}: {
+  user: AuthUser;
+  onLoggedOut: () => void;
+}) {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/"
+          element={<HomePage user={user} onLoggedOut={onLoggedOut} />}
+        />
+        <Route path="/admin/users" element={<AdminUsersPage user={user} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
 
 function App() {
   const [session, setSession] = useState<SessionState>({ kind: "loading" });
@@ -66,7 +89,7 @@ function App() {
   }
 
   return (
-    <HomePage
+    <AuthenticatedApp
       user={session.user}
       onLoggedOut={() => setSession({ kind: "anonymous" })}
     />

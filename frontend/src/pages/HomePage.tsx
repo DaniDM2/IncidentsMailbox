@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { fetchHealth, type HealthResponse } from "../services/api";
+import { Link } from "react-router-dom";
+import { useState } from "react";
 import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
 
@@ -8,11 +8,6 @@ type HomePageProps = {
   onLoggedOut: () => void;
 };
 
-type LoadState =
-  | { kind: "loading" }
-  | { kind: "ok"; data: HealthResponse }
-  | { kind: "error"; message: string };
-
 const roleLabels: Record<Role, string> = {
   CITIZEN: "Ciudadano",
   TECHNICIAN: "Técnico",
@@ -20,29 +15,8 @@ const roleLabels: Record<Role, string> = {
 };
 
 export function HomePage({ user, onLoggedOut }: HomePageProps) {
-  const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [loggingOut, setLoggingOut] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void fetchHealth()
-      .then((data) => {
-        if (!cancelled) setState({ kind: "ok", data });
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setState({
-            kind: "error",
-            message: error instanceof Error ? error.message : "Unknown error",
-          });
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const isAdmin = user.role === "ADMIN";
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -55,44 +29,56 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-6 py-16">
-      <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Mailbox
-      </p>
-      <h1 className="mb-3 text-4xl font-semibold tracking-tight text-[var(--ink)]">
-        Buzón ciudadano
-      </h1>
-      <p className="mb-4 text-base text-[var(--muted)]">
-        Hola, {user.name}. Rol: {roleLabels[user.role]}.
-      </p>
-      <p className="mb-8 text-base text-[var(--muted)]">
-        Scaffold hexagonal listo. El health check confirma backend y PostgreSQL.
-      </p>
-
-      <section aria-live="polite" className="mb-8">
-        {state.kind === "loading" && (
-          <p className="text-[var(--muted)]">Comprobando API…</p>
-        )}
-        {state.kind === "ok" && (
-          <p className="text-[var(--ok)]">
-            API {state.data.status} · base de datos {state.data.database}
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
+      <header className="mb-10 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
+            Mailbox
           </p>
-        )}
-        {state.kind === "error" && (
-          <p className="text-[var(--bad)]">
-            No se pudo contactar la API: {state.message}
+          <h1 className="mb-2 text-4xl font-semibold tracking-tight text-[var(--ink)]">
+            Inicio
+          </h1>
+          <p className="text-base text-[var(--muted)]">
+            Hola, {user.name}. Rol: {roleLabels[user.role]}.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          disabled={loggingOut}
+          className="rounded-md border border-[#c5d0db] bg-white px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+        >
+          {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
+        </button>
+      </header>
+
+      <section>
+        <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
+          Funcionalidades
+        </h2>
+
+        {isAdmin ? (
+          <ul className="flex flex-col gap-3">
+            <li>
+              <Link
+                to="/admin/users"
+                className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+              >
+                <span className="block text-base font-semibold text-[var(--ink)]">
+                  Gestionar usuarios
+                </span>
+                <span className="mt-1 block text-sm text-[var(--muted)]">
+                  Crear, editar y eliminar cuentas de acceso.
+                </span>
+              </Link>
+            </li>
+          </ul>
+        ) : (
+          <p className="text-base text-[var(--muted)]">
+            Próximamente habrá más funcionalidades disponibles para tu rol.
           </p>
         )}
       </section>
-
-      <button
-        type="button"
-        onClick={() => void handleLogout()}
-        disabled={loggingOut}
-        className="w-fit rounded-md border border-[#c5d0db] bg-white px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
-      >
-        {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
-      </button>
     </main>
   );
 }
