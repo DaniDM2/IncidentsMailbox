@@ -1,0 +1,250 @@
+import type { Response } from "express";
+import type { IncidentStatus } from "../../domain/entities/Incident.js";
+import type { Role } from "../../domain/entities/User.js";
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../domain/errors.js";
+import { IncidentService } from "../../domain/services/IncidentService.js";
+import type { AuthenticatedRequest } from "../middleware/authMiddleware.js";
+
+type FileRequest = AuthenticatedRequest & {
+  file?: Express.Multer.File;
+};
+
+const STATUSES: readonly IncidentStatus[] = [
+  "OPEN",
+  "IN_PROGRESS",
+  "RESOLVED",
+  "CLOSED",
+];
+
+function parseStatus(value: unknown): IncidentStatus | undefined {
+  if (typeof value !== "string") return undefined;
+  return STATUSES.includes(value as IncidentStatus)
+    ? (value as IncidentStatus)
+    : undefined;
+}
+
+function actorFrom(req: AuthenticatedRequest) {
+  return {
+    userId: req.auth!.userId,
+    role: req.auth!.role as Role,
+  };
+}
+
+export class IncidentController {
+  constructor(private readonly incidents: IncidentService) {}
+
+  async create(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const title =
+      typeof req.body?.title === "string" ? req.body.title : undefined;
+    const description =
+      typeof req.body?.description === "string"
+        ? req.body.description
+        : undefined;
+    const address =
+      typeof req.body?.address === "string" ? req.body.address : undefined;
+
+    if (!title || !description || !address) {
+      res
+        .status(400)
+        .json({ error: "Title, description and address are required" });
+      return;
+    }
+
+    const latitude =
+      typeof req.body?.latitude === "number" ? req.body.latitude : null;
+    const longitude =
+      typeof req.body?.longitude === "number" ? req.body.longitude : null;
+    const reporterId =
+      typeof req.body?.reporterId === "string" ? req.body.reporterId : undefined;
+    const assigneeId =
+      typeof req.body?.assigneeId === "string" ? req.body.assigneeId : null;
+
+    try {
+      const incident = await this.incidents.create(actorFrom(req), {
+        title,
+        description,
+        address,
+        latitude,
+        longitude,
+        reporterId,
+        assigneeId,
+      });
+      res.status(201).json(incident);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async list(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const incidents = await this.incidents.list(actorFrom(req));
+      res.status(200).json(incidents);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async getById(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    if (!id) {
+      res.status(400).json({ error: "Incident id is required" });
+      return;
+    }
+
+    try {
+      const incident = await this.incidents.getById(actorFrom(req), id);
+      res.status(200).json(incident);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async update(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    if (!id) {
+      res.status(400).json({ error: "Incident id is required" });
+      return;
+    }
+
+    const data: {
+      title?: string;
+      description?: string;
+      address?: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      status?: IncidentStatus;
+      assigneeId?: string | null;
+    } = {};
+
+    if (typeof req.body?.title === "string") data.title = req.body.title;
+    if (typeof req.body?.description === "string") {
+      data.description = req.body.description;
+    }
+    if (typeof req.body?.address === "string") data.address = req.body.address;
+    if (req.body?.latitude === null) data.latitude = null;
+    if (typeof req.body?.latitude === "number") data.latitude = req.body.latitude;
+    if (req.body?.longitude === null) data.longitude = null;
+    if (typeof req.body?.longitude === "number") {
+      data.longitude = req.body.longitude;
+    }
+    if (req.body?.assigneeId === null) data.assigneeId = null;
+    if (typeof req.body?.assigneeId === "string") {
+      data.assigneeId = req.body.assigneeId;
+    }
+    if (req.body?.status !== undefined) {
+      const status = parseStatus(req.body.status);
+      if (!status) {
+        res.status(400).json({ error: "Invalid status" });
+        return;
+      }
+      data.status = status;
+    }
+
+    try {
+      const incident = await this.incidents.update(actorFrom(req), id, data);
+      res.status(200).json(incident);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async remove(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    if (!id) {
+      res.status(400).json({ error: "Incident id is required" });
+      return;
+    }
+
+    try {
+      await this.incidents.delete(actorFrom(req), id);
+      res.status(204).send();
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async uploadAttachment(req: FileRequest, res: Response): Promise<void> {
+    const incidentId =
+      typeof req.params.id === "string" ? req.params.id : "";
+    if (!incidentId) {
+      res.status(400).json({ error: "Incident id is required" });
+      return;
+    }
+
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: "File is required" });
+      return;
+    }
+
+    try {
+      const attachment = await this.incidents.addAttachment(
+        actorFrom(req),
+        incidentId,
+        {
+          fileName: file.originalname,
+          mimeType: file.mimetype,
+          sizeBytes: file.size,
+          content: file.buffer,
+        },
+      );
+      res.status(201).json(attachment);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async downloadAttachment(
+    req: AuthenticatedRequest,
+    res: Response,
+  ): Promise<void> {
+    const incidentId =
+      typeof req.params.id === "string" ? req.params.id : "";
+    const attachmentId =
+      typeof req.params.attachmentId === "string"
+        ? req.params.attachmentId
+        : "";
+    if (!incidentId || !attachmentId) {
+      res.status(400).json({ error: "Incident and attachment ids are required" });
+      return;
+    }
+
+    try {
+      const attachment = await this.incidents.getAttachmentContent(
+        actorFrom(req),
+        incidentId,
+        attachmentId,
+      );
+      res
+        .status(200)
+        .type(attachment.mimeType)
+        .set(
+          "Content-Disposition",
+          `inline; filename="${attachment.fileName.replace(/"/g, "")}"`,
+        )
+        .send(attachment.content);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  private handleError(error: unknown, res: Response): void {
+    if (error instanceof ValidationError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    if (error instanceof NotFoundError) {
+      res.status(404).json({ error: error.message });
+      return;
+    }
+    if (error instanceof ForbiddenError) {
+      res.status(403).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+}

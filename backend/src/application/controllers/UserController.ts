@@ -3,9 +3,9 @@ import type { Role } from "../../domain/entities/User.js";
 import {
   ConflictError,
   NotFoundError,
-  UserService,
   ValidationError,
-} from "../../domain/services/UserService.js";
+} from "../../domain/errors.js";
+import { UserService } from "../../domain/services/UserService.js";
 import type { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
 const ROLES: readonly Role[] = ["CITIZEN", "TECHNICIAN", "ADMIN"];

@@ -1,0 +1,240 @@
+import request from "supertest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "./app.js";
+import { JwtTokenService } from "../auth/JwtTokenService.js";
+import { FakeFileStorage } from "../../test/FakeFileStorage.js";
+import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
+import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
+import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
+import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+
+const JWT_SECRET = "test-secret-for-incidents";
+
+describe("incidents HTTP", () => {
+  let users: InMemoryUserRepository;
+  let incidents: InMemoryIncidentRepository;
+  let attachments: InMemoryIncidentAttachmentRepository;
+  let files: FakeFileStorage;
+  let tokens: JwtTokenService;
+  let app: ReturnType<typeof createApp>;
+
+  beforeEach(() => {
+    users = new InMemoryUserRepository();
+    incidents = new InMemoryIncidentRepository();
+    attachments = new InMemoryIncidentAttachmentRepository();
+    files = new FakeFileStorage();
+    tokens = new JwtTokenService(JWT_SECRET);
+
+    users.seed({
+      id: "citizen-1",
+      email: "ciudadano@mailbox.local",
+      name: "Ciudadano",
+      role: "CITIZEN",
+      passwordHash: "hashed:ciudadano123",
+    });
+    users.seed({
+      id: "tech-1",
+      email: "tecnico@mailbox.local",
+      name: "Técnico",
+      role: "TECHNICIAN",
+      passwordHash: "hashed:tecnico123",
+    });
+    users.seed({
+      id: "admin-1",
+      email: "admin@mailbox.local",
+      name: "Admin",
+      role: "ADMIN",
+      passwordHash: "hashed:admin123",
+    });
+
+    app = createApp({
+      userRepository: users,
+      incidentRepository: incidents,
+      incidentAttachmentRepository: attachments,
+      fileStorage: files,
+      tokenService: tokens,
+      passwordHasher: new FakePasswordHasher(),
+    });
+  });
+
+  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN" | "TECHNICIAN") {
+    const token = tokens.sign({ sub: userId, role });
+    return [`mailbox_token=${token}`];
+  }
+
+  it("returns 401 without auth cookie", async () => {
+    const res = await request(app).get("/incidents");
+    expect(res.status).toBe(401);
+  });
+
+  it("lets citizens create and list only their incidents", async () => {
+    const citizenCookie = cookieFor("citizen-1", "CITIZEN");
+
+    const created = await request(app)
+      .post("/incidents")
+      .set("Cookie", citizenCookie)
+      .send({
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Plaza 1",
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      title: "Farola rota",
+      reporterId: "citizen-1",
+      status: "OPEN",
+    });
+
+    await request(app)
+      .post("/incidents")
+      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .send({
+        title: "Admin issue",
+        description: "Desc",
+        address: "Calle 2",
+        reporterId: "admin-1",
+      });
+
+    const list = await request(app)
+      .get("/incidents")
+      .set("Cookie", citizenCookie);
+
+    expect(list.status).toBe(200);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0].title).toBe("Farola rota");
+  });
+
+  it("lets technicians list all incidents", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "One",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Two",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "admin-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const res = await request(app)
+      .get("/incidents")
+      .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+  });
+
+  it("forbids citizens from viewing foreign incidents", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Other",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "admin-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const res = await request(app)
+      .get("/incidents/i1")
+      .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
+
+    expect(res.status).toBe(403);
+  });
+
+  it("lets admin update and delete incidents", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const adminCookie = cookieFor("admin-1", "ADMIN");
+
+    const updated = await request(app)
+      .patch("/incidents/i1")
+      .set("Cookie", adminCookie)
+      .send({ status: "IN_PROGRESS", assigneeId: "tech-1" });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.status).toBe("IN_PROGRESS");
+    expect(updated.body.assigneeId).toBe("tech-1");
+
+    const removed = await request(app)
+      .delete("/incidents/i1")
+      .set("Cookie", adminCookie);
+
+    expect(removed.status).toBe(204);
+    expect(await incidents.findById("i1")).toBeNull();
+  });
+
+  it("uploads and downloads attachments", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const citizenCookie = cookieFor("citizen-1", "CITIZEN");
+
+    const uploaded = await request(app)
+      .post("/incidents/i1/attachments")
+      .set("Cookie", citizenCookie)
+      .attach("file", Buffer.from("fake-image"), {
+        filename: "photo.jpg",
+        contentType: "image/jpeg",
+      });
+
+    expect(uploaded.status).toBe(201);
+    const attachmentId = uploaded.body.id as string;
+
+    const downloaded = await request(app)
+      .get(`/incidents/i1/attachments/${attachmentId}`)
+      .set("Cookie", citizenCookie);
+
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.headers["content-type"]).toMatch(/image\/jpeg/);
+    expect(downloaded.body.toString()).toBe("fake-image");
+  });
+});

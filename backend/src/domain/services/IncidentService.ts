@@ -1,0 +1,335 @@
+import { randomUUID } from "node:crypto";
+import {
+  toPublicIncident,
+  type IncidentStatus,
+  type PublicIncident,
+} from "../entities/Incident.js";
+import {
+  toPublicIncidentAttachment,
+  type PublicIncidentAttachment,
+} from "../entities/IncidentAttachment.js";
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../errors.js";
+import type { Role } from "../entities/User.js";
+import type { IncidentAttachmentRepository } from "../repositories/IncidentAttachmentRepository.js";
+import type { IncidentRepository } from "../repositories/IncidentRepository.js";
+import type { UserRepository } from "../repositories/UserRepository.js";
+import type { FileStorage } from "./FileStorage.js";
+
+const STATUSES: readonly IncidentStatus[] = [
+  "OPEN",
+  "IN_PROGRESS",
+  "RESOLVED",
+  "CLOSED",
+];
+
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+export type Actor = {
+  userId: string;
+  role: Role;
+};
+
+export type CreateIncidentData = {
+  title: string;
+  description: string;
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  reporterId?: string;
+  assigneeId?: string | null;
+};
+
+export type UpdateIncidentData = {
+  title?: string;
+  description?: string;
+  address?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  status?: IncidentStatus;
+  assigneeId?: string | null;
+};
+
+export type UploadAttachmentData = {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  content: Buffer;
+};
+
+export type AttachmentContent = {
+  fileName: string;
+  mimeType: string;
+  content: Buffer;
+};
+
+function assertStatus(status: string): asserts status is IncidentStatus {
+  if (!STATUSES.includes(status as IncidentStatus)) {
+    throw new ValidationError("Invalid status");
+  }
+}
+
+function validateCoordinates(
+  latitude: number | null | undefined,
+  longitude: number | null | undefined,
+): { latitude: number | null; longitude: number | null } {
+  const hasLat = latitude !== undefined && latitude !== null;
+  const hasLng = longitude !== undefined && longitude !== null;
+  if (hasLat !== hasLng) {
+    throw new ValidationError("Latitude and longitude must both be provided");
+  }
+  return {
+    latitude: hasLat ? latitude! : null,
+    longitude: hasLng ? longitude! : null,
+  };
+}
+
+export class IncidentService {
+  constructor(
+    private readonly incidents: IncidentRepository,
+    private readonly attachments: IncidentAttachmentRepository,
+    private readonly users: UserRepository,
+    private readonly files: FileStorage,
+  ) {}
+
+  async create(actor: Actor, data: CreateIncidentData): Promise<PublicIncident> {
+    if (actor.role === "TECHNICIAN") {
+      throw new ForbiddenError("Technicians cannot create incidents");
+    }
+
+    const title = data.title.trim();
+    const description = data.description.trim();
+    const address = data.address.trim();
+    if (!title || !description || !address) {
+      throw new ValidationError("Title, description and address are required");
+    }
+
+    const coordinates = validateCoordinates(data.latitude, data.longitude);
+
+    let reporterId = actor.userId;
+    if (actor.role === "ADMIN" && data.reporterId) {
+      reporterId = data.reporterId;
+    }
+
+    const reporter = await this.users.findById(reporterId);
+    if (!reporter) {
+      throw new NotFoundError("Reporter not found");
+    }
+
+    let assigneeId: string | null = null;
+    if (actor.role === "ADMIN" && data.assigneeId) {
+      assigneeId = data.assigneeId;
+      await this.assertValidAssignee(assigneeId);
+    }
+
+    const incident = await this.incidents.create({
+      title,
+      description,
+      address,
+      latitude: coordinates.latitude,
+      longitude: coordinates.longitude,
+      status: "OPEN",
+      reporterId,
+      assigneeId,
+    });
+
+    return this.toPublic(incident.id);
+  }
+
+  async list(actor: Actor): Promise<PublicIncident[]> {
+    const incidents =
+      actor.role === "CITIZEN"
+        ? await this.incidents.listByReporter(actor.userId)
+        : await this.incidents.list();
+    return Promise.all(incidents.map((incident) => this.toPublic(incident.id)));
+  }
+
+  async getById(actor: Actor, id: string): Promise<PublicIncident> {
+    const incident = await this.requireIncident(id);
+    this.assertCanView(actor, incident.reporterId);
+    return this.toPublic(id);
+  }
+
+  async update(
+    actor: Actor,
+    id: string,
+    data: UpdateIncidentData,
+  ): Promise<PublicIncident> {
+    if (actor.role === "CITIZEN") {
+      throw new ForbiddenError("Citizens cannot update incidents");
+    }
+
+    const incident = await this.requireIncident(id);
+
+    const patch: UpdateIncidentData = {};
+
+    if (data.title !== undefined) {
+      const title = data.title.trim();
+      if (!title) throw new ValidationError("Title cannot be empty");
+      patch.title = title;
+    }
+    if (data.description !== undefined) {
+      const description = data.description.trim();
+      if (!description) {
+        throw new ValidationError("Description cannot be empty");
+      }
+      patch.description = description;
+    }
+    if (data.address !== undefined) {
+      const address = data.address.trim();
+      if (!address) throw new ValidationError("Address cannot be empty");
+      patch.address = address;
+    }
+
+    if (data.latitude !== undefined || data.longitude !== undefined) {
+      const latitude =
+        data.latitude !== undefined ? data.latitude : incident.latitude;
+      const longitude =
+        data.longitude !== undefined ? data.longitude : incident.longitude;
+      const coordinates = validateCoordinates(latitude, longitude);
+      patch.latitude = coordinates.latitude;
+      patch.longitude = coordinates.longitude;
+    }
+
+    if (data.status !== undefined) {
+      assertStatus(data.status);
+      this.assertStatusTransition(actor, incident.status, data.status);
+      patch.status = data.status;
+    }
+
+    if (data.assigneeId !== undefined) {
+      if (data.assigneeId !== null) {
+        await this.assertValidAssignee(data.assigneeId);
+      }
+      patch.assigneeId = data.assigneeId;
+    }
+
+    await this.incidents.update(id, patch);
+    return this.toPublic(id);
+  }
+
+  async delete(actor: Actor, id: string): Promise<void> {
+    if (actor.role !== "ADMIN") {
+      throw new ForbiddenError("Only admins can delete incidents");
+    }
+
+    await this.requireIncident(id);
+    const attachmentRows = await this.attachments.listByIncident(id);
+    for (const attachment of attachmentRows) {
+      await this.files.delete(attachment.storageKey);
+      await this.attachments.delete(attachment.id);
+    }
+    await this.incidents.delete(id);
+  }
+
+  async addAttachment(
+    actor: Actor,
+    incidentId: string,
+    data: UploadAttachmentData,
+  ): Promise<PublicIncidentAttachment> {
+    if (actor.role === "TECHNICIAN") {
+      throw new ForbiddenError("Technicians cannot upload attachments");
+    }
+
+    const incident = await this.requireIncident(incidentId);
+    this.assertCanManageAttachments(actor, incident.reporterId);
+
+    if (!ALLOWED_MIME_TYPES.has(data.mimeType)) {
+      throw new ValidationError("Unsupported file type");
+    }
+    if (data.sizeBytes <= 0 || data.sizeBytes > MAX_ATTACHMENT_BYTES) {
+      throw new ValidationError("Attachment exceeds maximum size of 5 MB");
+    }
+
+    const storageKey = `incidents/${incidentId}/${randomUUID()}-${data.fileName}`;
+    await this.files.save(storageKey, data.content);
+    const attachment = await this.attachments.create({
+      incidentId,
+      fileName: data.fileName,
+      mimeType: data.mimeType,
+      storageKey,
+      sizeBytes: data.sizeBytes,
+    });
+
+    return toPublicIncidentAttachment(attachment);
+  }
+
+  async getAttachmentContent(
+    actor: Actor,
+    incidentId: string,
+    attachmentId: string,
+  ): Promise<AttachmentContent> {
+    const incident = await this.requireIncident(incidentId);
+    this.assertCanView(actor, incident.reporterId);
+
+    const attachment = await this.attachments.findById(attachmentId);
+    if (!attachment || attachment.incidentId !== incidentId) {
+      throw new NotFoundError("Attachment not found");
+    }
+
+    const content = await this.files.read(attachment.storageKey);
+    return {
+      fileName: attachment.fileName,
+      mimeType: attachment.mimeType,
+      content,
+    };
+  }
+
+  private async toPublic(id: string): Promise<PublicIncident> {
+    const incident = await this.requireIncident(id);
+    const rows = await this.attachments.listByIncident(id);
+    return toPublicIncident(
+      incident,
+      rows.map(toPublicIncidentAttachment),
+    );
+  }
+
+  private async requireIncident(id: string) {
+    const incident = await this.incidents.findById(id);
+    if (!incident) {
+      throw new NotFoundError("Incident not found");
+    }
+    return incident;
+  }
+
+  private assertCanView(actor: Actor, reporterId: string): void {
+    if (actor.role === "CITIZEN" && actor.userId !== reporterId) {
+      throw new ForbiddenError();
+    }
+  }
+
+  private assertCanManageAttachments(actor: Actor, reporterId: string): void {
+    if (actor.role === "ADMIN") return;
+    if (actor.role === "CITIZEN" && actor.userId === reporterId) return;
+    throw new ForbiddenError();
+  }
+
+  private assertStatusTransition(
+    actor: Actor,
+    current: IncidentStatus,
+    next: IncidentStatus,
+  ): void {
+    if (current === "CLOSED" && next !== "CLOSED" && actor.role !== "ADMIN") {
+      throw new ForbiddenError("Only admins can reopen closed incidents");
+    }
+  }
+
+  private async assertValidAssignee(assigneeId: string): Promise<void> {
+    const assignee = await this.users.findById(assigneeId);
+    if (!assignee) {
+      throw new NotFoundError("Assignee not found");
+    }
+    if (assignee.role !== "TECHNICIAN" && assignee.role !== "ADMIN") {
+      throw new ValidationError("Assignee must be a technician or admin");
+    }
+  }
+}

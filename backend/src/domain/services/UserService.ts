@@ -1,4 +1,9 @@
 import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "../errors.js";
+import {
   toPublicUser,
   type PublicUser,
   type Role,
@@ -7,27 +12,6 @@ import type { UserRepository } from "../repositories/UserRepository.js";
 import type { PasswordHasher } from "./PasswordHasher.js";
 
 const ROLES: readonly Role[] = ["CITIZEN", "TECHNICIAN", "ADMIN"];
-
-export class ValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ValidationError";
-  }
-}
-
-export class NotFoundError extends Error {
-  constructor(message = "User not found") {
-    super(message);
-    this.name = "NotFoundError";
-  }
-}
-
-export class ConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ConflictError";
-  }
-}
 
 export type CreateUserData = {
   email: string;

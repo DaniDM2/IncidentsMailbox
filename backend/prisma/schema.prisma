@@ -13,12 +13,49 @@ enum Role {
   ADMIN
 }
 
+enum IncidentStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  role         Role
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                 String     @id @default(cuid())
+  email              String     @unique
+  passwordHash       String
+  name               String
+  role               Role
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  reportedIncidents  Incident[] @relation("ReportedIncidents")
+  assignedIncidents  Incident[] @relation("AssignedIncidents")
+}
+
+model Incident {
+  id          String               @id @default(cuid())
+  title       String
+  description String
+  address     String
+  latitude    Float?
+  longitude   Float?
+  status      IncidentStatus       @default(OPEN)
+  reporterId  String
+  assigneeId  String?
+  reporter    User                 @relation("ReportedIncidents", fields: [reporterId], references: [id])
+  assignee    User?                @relation("AssignedIncidents", fields: [assigneeId], references: [id])
+  attachments IncidentAttachment[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model IncidentAttachment {
+  id         String   @id @default(cuid())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  fileName   String
+  mimeType   String
+  storageKey String   @unique
+  sizeBytes  Int
+  createdAt  DateTime @default(now())
 }

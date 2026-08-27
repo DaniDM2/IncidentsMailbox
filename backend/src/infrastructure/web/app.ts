@@ -1,24 +1,36 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
+import multer from "multer";
 import { AuthController } from "../../application/controllers/AuthController.js";
 import { HealthController } from "../../application/controllers/HealthController.js";
+import { IncidentController } from "../../application/controllers/IncidentController.js";
 import { UserController } from "../../application/controllers/UserController.js";
 import {
   createAuthMiddleware,
   requireAdmin,
 } from "../../application/middleware/authMiddleware.js";
+import type { IncidentAttachmentRepository } from "../../domain/repositories/IncidentAttachmentRepository.js";
+import type { IncidentRepository } from "../../domain/repositories/IncidentRepository.js";
 import type { UserRepository } from "../../domain/repositories/UserRepository.js";
 import { AuthService } from "../../domain/services/AuthService.js";
+import type { FileStorage } from "../../domain/services/FileStorage.js";
+import { IncidentService } from "../../domain/services/IncidentService.js";
 import type { PasswordHasher } from "../../domain/services/PasswordHasher.js";
 import type { TokenService } from "../../domain/services/TokenService.js";
 import { UserService } from "../../domain/services/UserService.js";
 import { BcryptPasswordHasher } from "../auth/password.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
+import { PrismaIncidentAttachmentRepository } from "../database/PrismaIncidentAttachmentRepository.js";
+import { PrismaIncidentRepository } from "../database/PrismaIncidentRepository.js";
 import { PrismaUserRepository } from "../database/PrismaUserRepository.js";
+import { LocalFileStorage } from "../storage/LocalFileStorage.js";
 
 export type AppDependencies = {
   userRepository?: UserRepository;
+  incidentRepository?: IncidentRepository;
+  incidentAttachmentRepository?: IncidentAttachmentRepository;
+  fileStorage?: FileStorage;
   tokenService?: TokenService;
   passwordHasher?: PasswordHasher;
 };
@@ -27,6 +39,14 @@ export function createApp(deps: AppDependencies = {}) {
   const app = express();
 
   const userRepository = deps.userRepository ?? new PrismaUserRepository();
+  const incidentRepository =
+    deps.incidentRepository ?? new PrismaIncidentRepository();
+  const incidentAttachmentRepository =
+    deps.incidentAttachmentRepository ??
+    new PrismaIncidentAttachmentRepository();
+  const fileStorage =
+    deps.fileStorage ??
+    new LocalFileStorage(process.env.UPLOAD_DIR ?? "uploads");
   const tokenService =
     deps.tokenService ?? new JwtTokenService(process.env.JWT_SECRET ?? "");
   const passwordHasher = deps.passwordHasher ?? new BcryptPasswordHasher();
@@ -36,10 +56,21 @@ export function createApp(deps: AppDependencies = {}) {
     passwordHasher,
   );
   const userService = new UserService(userRepository, passwordHasher);
+  const incidentService = new IncidentService(
+    incidentRepository,
+    incidentAttachmentRepository,
+    userRepository,
+    fileStorage,
+  );
   const authController = new AuthController(authService);
   const userController = new UserController(userService);
+  const incidentController = new IncidentController(incidentService);
   const requireAuth = createAuthMiddleware(tokenService);
   const healthController = new HealthController();
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 },
+  });
 
   app.use(
     cors({
@@ -81,6 +112,43 @@ export function createApp(deps: AppDependencies = {}) {
   app.delete("/admin/users/:id", requireAuth, requireAdmin, (req, res) => {
     void userController.remove(req, res);
   });
+
+  app.post("/incidents", requireAuth, (req, res) => {
+    void incidentController.create(req, res);
+  });
+
+  app.get("/incidents", requireAuth, (req, res) => {
+    void incidentController.list(req, res);
+  });
+
+  app.get("/incidents/:id", requireAuth, (req, res) => {
+    void incidentController.getById(req, res);
+  });
+
+  app.patch("/incidents/:id", requireAuth, (req, res) => {
+    void incidentController.update(req, res);
+  });
+
+  app.delete("/incidents/:id", requireAuth, (req, res) => {
+    void incidentController.remove(req, res);
+  });
+
+  app.post(
+    "/incidents/:id/attachments",
+    requireAuth,
+    upload.single("file"),
+    (req, res) => {
+      void incidentController.uploadAttachment(req, res);
+    },
+  );
+
+  app.get(
+    "/incidents/:id/attachments/:attachmentId",
+    requireAuth,
+    (req, res) => {
+      void incidentController.downloadAttachment(req, res);
+    },
+  );
 
   return app;
 }

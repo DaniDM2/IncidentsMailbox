@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   ConflictError,
   NotFoundError,
-  UserService,
   ValidationError,
+} from "../errors.js";
+import {
+  UserService,
 } from "./UserService.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
