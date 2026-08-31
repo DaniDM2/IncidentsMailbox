@@ -1,8 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "./HomePage";
 import type { AuthUser } from "../services/auth";
+
+const listNotifications = vi.fn();
 
 vi.mock("../services/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/auth")>();
@@ -13,7 +15,7 @@ vi.mock("../services/auth", async (importOriginal) => {
 });
 
 vi.mock("../services/notifications", () => ({
-  listNotifications: vi.fn().mockResolvedValue([]),
+  listNotifications: (...args: unknown[]) => listNotifications(...args),
 }));
 
 function renderHome(user: AuthUser) {
@@ -25,6 +27,11 @@ function renderHome(user: AuthUser) {
 }
 
 describe("HomePage", () => {
+  beforeEach(() => {
+    listNotifications.mockReset();
+    listNotifications.mockResolvedValue([]);
+  });
+
   it("shows manage users link for admin", () => {
     renderHome({
       id: "1",
@@ -55,5 +62,43 @@ describe("HomePage", () => {
     expect(
       screen.getByRole("link", { name: /reportar incidencia/i }),
     ).toHaveAttribute("href", "/incidents/new");
+  });
+
+  it("shows notification bell for technician with unread count", async () => {
+    listNotifications.mockResolvedValue([
+      {
+        id: "n1",
+        type: "INCIDENT_ASSIGNED",
+        incidentId: "i1",
+        message: "Te han asignado la incidencia «Issue»",
+        readAt: null,
+        createdAt: "2026-08-31T10:00:00.000Z",
+      },
+    ]);
+
+    renderHome({
+      id: "tech-1",
+      email: "tecnico@mailbox.local",
+      name: "Técnico",
+      role: "TECHNICIAN",
+    });
+
+    expect(
+      await screen.findByRole("link", { name: "1 notificaciones sin leer" }),
+    ).toHaveAttribute("href", "/notifications");
+    expect(screen.getByText("1")).toBeInTheDocument();
+  });
+
+  it("hides notification bell for citizen", () => {
+    renderHome({
+      id: "2",
+      email: "ciudadano@mailbox.local",
+      name: "Ciudadano",
+      role: "CITIZEN",
+    });
+
+    expect(
+      screen.queryByRole("link", { name: /notificaciones/i }),
+    ).not.toBeInTheDocument();
   });
 });

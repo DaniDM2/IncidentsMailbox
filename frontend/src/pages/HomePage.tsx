@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { NotificationBell } from "../components/NotificationBell";
 import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
-import { listNotifications } from "../services/notifications";
 
 type HomePageProps = {
   user: AuthUser;
@@ -17,28 +17,9 @@ const roleLabels: Record<Role, string> = {
 
 export function HomePage({ user, onLoggedOut }: HomePageProps) {
   const [loggingOut, setLoggingOut] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
   const isAdmin = user.role === "ADMIN";
   const isCitizen = user.role === "CITIZEN";
   const canManageIncidents = user.role === "TECHNICIAN" || isAdmin;
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void listNotifications()
-      .then((items) => {
-        if (!cancelled) {
-          setUnreadCount(items.filter((item) => !item.readAt).length);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setUnreadCount(0);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -64,14 +45,17 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
             Hola, {user.name}. Rol: {roleLabels[user.role]}.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleLogout()}
-          disabled={loggingOut}
-          className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
-        >
-          {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
-        </button>
+        <div className="flex items-center gap-2">
+          {canManageIncidents && <NotificationBell />}
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            disabled={loggingOut}
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+          >
+            {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
+          </button>
+        </div>
       </header>
 
       <section>
@@ -131,13 +115,8 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
                   to="/notifications"
                   className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
                 >
-                  <span className="flex items-center gap-2 text-base font-semibold text-[var(--ink)]">
+                  <span className="block text-base font-semibold text-[var(--ink)]">
                     Notificaciones
-                    {unreadCount > 0 && (
-                      <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-white">
-                        {unreadCount}
-                      </span>
-                    )}
                   </span>
                   <span className="mt-1 block text-sm text-[var(--muted)]">
                     Avisos de incidencias asignadas.
