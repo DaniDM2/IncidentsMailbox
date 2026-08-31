@@ -164,10 +164,6 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const showAttachments =
     incident !== null && (canUpload || incident.attachments.length > 0);
   const isAssignedToMe = incident?.assigneeId === user.id;
-  const isAssignedToOther =
-    isTechnician &&
-    incident?.assigneeId != null &&
-    incident.assigneeId !== user.id;
   const canSelfAssign =
     isTechnician && incident !== null && incident.assigneeId === null;
   const statusOptions =

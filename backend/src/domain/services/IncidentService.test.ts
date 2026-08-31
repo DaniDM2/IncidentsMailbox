@@ -255,6 +255,32 @@ describe("IncidentService", () => {
     expect(updated.status).toBe("RESOLVED");
   });
 
+  it("forbids technician from resolving open incidents directly", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.update(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        "i1",
+        { status: "RESOLVED" },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("forbids technician from assigning incidents to others", async () => {
     const { service, incidents } = setup();
     const now = new Date();

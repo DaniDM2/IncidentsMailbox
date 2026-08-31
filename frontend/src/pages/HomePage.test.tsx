@@ -111,6 +111,73 @@ describe("HomePage", () => {
     ).toHaveAttribute("href", "/incidents/new");
   });
 
+  it("shows assigned active incidents for technician", async () => {
+    listIncidents.mockResolvedValue([
+      {
+        id: "i1",
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Calle Mayor 1",
+        latitude: null,
+        longitude: null,
+        status: "IN_PROGRESS",
+        reporterId: "2",
+        assigneeId: "tech-1",
+        attachments: [],
+        createdAt: "2026-08-31T10:00:00.000Z",
+        updatedAt: "2026-08-31T10:00:00.000Z",
+      },
+      {
+        id: "i2",
+        title: "Otra incidencia",
+        description: "Sin asignar",
+        address: "Calle Menor 2",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        reporterId: "2",
+        assigneeId: null,
+        attachments: [],
+        createdAt: "2026-08-30T10:00:00.000Z",
+        updatedAt: "2026-08-31T11:00:00.000Z",
+      },
+      {
+        id: "i3",
+        title: "Incidencia resuelta",
+        description: "Hecha",
+        address: "Calle Vieja 3",
+        latitude: null,
+        longitude: null,
+        status: "RESOLVED",
+        reporterId: "2",
+        assigneeId: "tech-1",
+        attachments: [],
+        createdAt: "2026-08-29T10:00:00.000Z",
+        updatedAt: "2026-08-31T12:00:00.000Z",
+      },
+    ]);
+
+    renderHome({
+      id: "tech-1",
+      email: "tecnico@mailbox.local",
+      name: "Técnico",
+      role: "TECHNICIAN",
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: /incidencias asignadas/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /farola rota/i }),
+    ).toHaveAttribute("href", "/incidents/i1");
+    expect(
+      screen.queryByRole("link", { name: /otra incidencia/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /incidencia resuelta/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows notification bell for technician with unread count", async () => {
     listNotifications.mockResolvedValue([
       {

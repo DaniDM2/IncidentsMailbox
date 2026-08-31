@@ -148,6 +148,20 @@ describe("IncidentDetailPage", () => {
     });
   });
 
+  it("hides resolve option while incident is still open", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-1",
+      status: "OPEN",
+    });
+
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.getByLabelText("Estado")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Resuelta" })).not.toBeInTheDocument();
+  });
+
   it("hides manage form when incident is assigned to another technician", async () => {
     getIncident.mockResolvedValue({
       ...incident,

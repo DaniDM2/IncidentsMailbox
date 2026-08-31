@@ -376,6 +376,11 @@ export class IncidentService {
           "Technicians can only mark incidents as resolved",
         );
       }
+      if (incident.status !== "IN_PROGRESS") {
+        throw new ForbiddenError(
+          "Technicians can only resolve incidents in progress",
+        );
+      }
     }
 
     if (

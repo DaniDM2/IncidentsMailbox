@@ -32,6 +32,13 @@ export function isOpenIncident(status: IncidentStatus): boolean {
   return status === "OPEN" || status === "IN_PROGRESS";
 }
 
+export function isAssignedToUser(
+  incident: { assigneeId: string | null },
+  userId: string,
+): boolean {
+  return incident.assigneeId === userId;
+}
+
 export function technicianStatusOptions(
   assigneeId: string | null,
   technicianId: string,
@@ -39,5 +46,6 @@ export function technicianStatusOptions(
 ): IncidentStatus[] {
   if (assigneeId !== technicianId) return [];
   if (current === "RESOLVED" || current === "CLOSED") return [current];
-  return [current, "RESOLVED"];
+  if (current === "IN_PROGRESS") return [current, "RESOLVED"];
+  return [current];
 }

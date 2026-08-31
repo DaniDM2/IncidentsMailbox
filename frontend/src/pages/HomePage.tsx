@@ -5,7 +5,7 @@ import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
 import { listIncidents, type PublicIncident } from "../services/incidents";
-import { formatDate, isOpenIncident } from "./incidentLabels";
+import { formatDate, isOpenIncident, isAssignedToUser } from "./incidentLabels";
 
 type HomePageProps = {
   user: AuthUser;
@@ -25,10 +25,18 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
   const [incidentsError, setIncidentsError] = useState<string | null>(null);
   const isAdmin = user.role === "ADMIN";
   const isCitizen = user.role === "CITIZEN";
-  const canManageIncidents = user.role === "TECHNICIAN" || isAdmin;
+  const isTechnician = user.role === "TECHNICIAN";
+  const canManageIncidents = isTechnician || isAdmin;
+  const showHomeIncidents = isCitizen || isTechnician;
+  const homeIncidentsTitle = isCitizen
+    ? "Incidencias abiertas"
+    : "Incidencias asignadas";
+  const homeIncidentsEmptyMessage = isCitizen
+    ? "No tienes incidencias abiertas."
+    : "No tienes incidencias asignadas.";
 
   useEffect(() => {
-    if (!isCitizen) return;
+    if (!showHomeIncidents) return;
 
     let cancelled = false;
     setIncidentsLoading(true);
@@ -37,7 +45,14 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
     void listIncidents()
       .then((data) => {
         if (!cancelled) {
-          setOpenIncidents(data.filter((incident) => isOpenIncident(incident.status)));
+          setOpenIncidents(
+            data.filter((incident) =>
+              isCitizen
+                ? isOpenIncident(incident.status)
+                : isAssignedToUser(incident, user.id) &&
+                  isOpenIncident(incident.status),
+            ),
+          );
           setIncidentsLoading(false);
         }
       })
@@ -46,7 +61,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
           setIncidentsError(
             err instanceof Error
               ? err.message
-              : "No se pudieron cargar tus incidencias",
+              : "No se pudieron cargar las incidencias",
           );
           setIncidentsLoading(false);
         }
@@ -55,7 +70,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
     return () => {
       cancelled = true;
     };
-  }, [isCitizen]);
+  }, [showHomeIncidents, isCitizen, user.id]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -94,10 +109,10 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
         </div>
       </header>
 
-      {isCitizen && (
+      {showHomeIncidents && (
         <section className="mb-10">
           <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
-            Incidencias abiertas
+            {homeIncidentsTitle}
           </h2>
 
           {incidentsError && (
@@ -109,9 +124,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
           {incidentsLoading ? (
             <p className="text-[var(--muted)]">Cargando incidencias…</p>
           ) : openIncidents.length === 0 ? (
-            <p className="text-[var(--muted)]">
-              No tienes incidencias abiertas.
-            </p>
+            <p className="text-[var(--muted)]">{homeIncidentsEmptyMessage}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {openIncidents.map((incident) => (
