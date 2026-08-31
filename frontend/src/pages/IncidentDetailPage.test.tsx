@@ -7,11 +7,14 @@ import { IncidentDetailPage } from "./IncidentDetailPage";
 const getIncident = vi.fn();
 const listAssignees = vi.fn();
 const updateIncident = vi.fn();
+const uploadIncidentAttachment = vi.fn();
 
 vi.mock("../services/incidents", () => ({
   getIncident: (...args: unknown[]) => getIncident(...args),
   listAssignees: (...args: unknown[]) => listAssignees(...args),
   updateIncident: (...args: unknown[]) => updateIncident(...args),
+  uploadIncidentAttachment: (...args: unknown[]) =>
+    uploadIncidentAttachment(...args),
   deleteIncident: vi.fn(),
 }));
 
@@ -22,25 +25,48 @@ const technician = {
   role: "TECHNICIAN" as const,
 };
 
+const citizen = {
+  id: "citizen-1",
+  email: "ciudadano@mailbox.local",
+  name: "Ciudadano",
+  role: "CITIZEN" as const,
+};
+
+const incident = {
+  id: "i1",
+  title: "Farola rota",
+  description: "No enciende",
+  address: "Plaza 1",
+  latitude: null,
+  longitude: null,
+  status: "OPEN" as const,
+  reporterId: "citizen-1",
+  assigneeId: null,
+  attachments: [],
+  createdAt: "2026-08-31T10:00:00.000Z",
+  updatedAt: "2026-08-31T10:00:00.000Z",
+};
+
+function renderPage(user: typeof citizen | typeof technician) {
+  return render(
+    <MemoryRouter initialEntries={["/incidents/i1"]}>
+      <Routes>
+        <Route
+          path="/incidents/:id"
+          element={<IncidentDetailPage user={user} />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe("IncidentDetailPage", () => {
   beforeEach(() => {
     getIncident.mockReset();
     listAssignees.mockReset();
     updateIncident.mockReset();
-    getIncident.mockResolvedValue({
-      id: "i1",
-      title: "Farola rota",
-      description: "No enciende",
-      address: "Plaza 1",
-      latitude: null,
-      longitude: null,
-      status: "OPEN",
-      reporterId: "citizen-1",
-      assigneeId: null,
-      attachments: [],
-      createdAt: "2026-08-31T10:00:00.000Z",
-      updatedAt: "2026-08-31T10:00:00.000Z",
-    });
+    uploadIncidentAttachment.mockReset();
+    getIncident.mockResolvedValue(incident);
     listAssignees.mockResolvedValue([
       {
         id: "tech-1",
@@ -50,34 +76,22 @@ describe("IncidentDetailPage", () => {
       },
     ]);
     updateIncident.mockResolvedValue({
-      id: "i1",
-      title: "Farola rota",
-      description: "No enciende",
-      address: "Plaza 1",
-      latitude: null,
-      longitude: null,
+      ...incident,
       status: "IN_PROGRESS",
-      reporterId: "citizen-1",
       assigneeId: "tech-1",
-      attachments: [],
-      createdAt: "2026-08-31T10:00:00.000Z",
       updatedAt: "2026-08-31T10:05:00.000Z",
+    });
+    uploadIncidentAttachment.mockResolvedValue({
+      id: "a1",
+      fileName: "photo.jpg",
+      mimeType: "image/jpeg",
+      url: "/incidents/i1/attachments/a1",
     });
   });
 
   it("lets technicians update status", async () => {
     const user = userEvent.setup();
-
-    render(
-      <MemoryRouter initialEntries={["/incidents/i1"]}>
-        <Routes>
-          <Route
-            path="/incidents/:id"
-            element={<IncidentDetailPage user={technician} />}
-          />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderPage(technician);
 
     expect(await screen.findByText("Farola rota")).toBeInTheDocument();
 
@@ -91,5 +105,46 @@ describe("IncidentDetailPage", () => {
         assigneeId: "tech-1",
       });
     });
+  });
+
+  it("lets citizens upload attachments on their incidents", async () => {
+    const user = userEvent.setup();
+    getIncident
+      .mockResolvedValueOnce(incident)
+      .mockResolvedValueOnce({
+        ...incident,
+        attachments: [
+          {
+            id: "a1",
+            fileName: "photo.jpg",
+            mimeType: "image/jpeg",
+            url: "/incidents/i1/attachments/a1",
+          },
+        ],
+      });
+
+    renderPage(citizen);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText("Foto");
+    const file = new File(["fake"], "photo.jpg", { type: "image/jpeg" });
+    await user.upload(fileInput, file);
+    await user.click(screen.getByRole("button", { name: "Subir foto" }));
+
+    await waitFor(() => {
+      expect(uploadIncidentAttachment).toHaveBeenCalledWith("i1", file);
+    });
+    expect(getIncident).toHaveBeenCalledTimes(2);
+  });
+
+  it("hides upload form for technicians", async () => {
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Foto")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Subir foto" }),
+    ).not.toBeInTheDocument();
   });
 });

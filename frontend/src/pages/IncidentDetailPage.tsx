@@ -6,6 +6,7 @@ import {
   getIncident,
   listAssignees,
   updateIncident,
+  uploadIncidentAttachment,
   type AssigneeUser,
   type IncidentStatus,
   type PublicIncident,
@@ -15,6 +16,13 @@ import { formatDate, STATUSES, statusLabels } from "./incidentLabels";
 type IncidentDetailPageProps = {
   user: AuthUser;
 };
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const { id = "" } = useParams();
@@ -27,6 +35,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const [assigneeId, setAssigneeId] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -102,6 +111,41 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     }
   }
 
+  async function handleUpload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!id || !incident) return;
+
+    const form = event.currentTarget;
+    const fileInput = form.elements.namedItem("attachment") as HTMLInputElement;
+    const file = fileInput.files?.[0];
+    if (!file) {
+      setError("Selecciona una foto para subir");
+      return;
+    }
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setError("Solo se permiten imágenes JPEG, PNG o WebP");
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setError("La imagen no puede superar 5 MB");
+      return;
+    }
+
+    setUploading(true);
+    setError(null);
+
+    try {
+      await uploadIncidentAttachment(id, file);
+      const refreshed = await getIncident(id);
+      setIncident(refreshed);
+      form.reset();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo subir la foto");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function handleDelete() {
     if (!id || !incident) return;
     const ok = window.confirm(
@@ -117,6 +161,13 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
       setError(err instanceof Error ? err.message : "No se pudo eliminar");
     }
   }
+
+  const canUpload =
+    incident !== null &&
+    (user.role === "ADMIN" ||
+      (user.role === "CITIZEN" && incident.reporterId === user.id));
+  const showAttachments =
+    incident !== null && (canUpload || incident.attachments.length > 0);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
@@ -179,13 +230,15 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                 </dd>
               </div>
             </dl>
+          </section>
 
-            {incident.attachments.length > 0 && (
-              <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-[var(--ink)]">
-                  Adjuntos
-                </h3>
-                <ul className="flex flex-col gap-1">
+          {showAttachments && (
+            <section className="mb-8">
+              <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
+                Adjuntos
+              </h2>
+              {incident.attachments.length > 0 ? (
+                <ul className="mb-4 flex flex-col gap-1">
                   {incident.attachments.map((attachment) => (
                     <li key={attachment.id}>
                       <a
@@ -197,9 +250,39 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
-          </section>
+              ) : (
+                <p className="mb-4 text-sm text-[var(--muted)]">
+                  Todavía no hay fotos adjuntas.
+                </p>
+              )}
+              {canUpload && (
+                <form
+                  onSubmit={(event) => void handleUpload(event)}
+                  className="flex flex-col gap-3"
+                >
+                  <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
+                    Foto
+                    <input
+                      type="file"
+                      name="attachment"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+                    />
+                  </label>
+                  <p className="text-sm text-[var(--muted)]">
+                    JPEG, PNG o WebP. Máximo 5 MB.
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={uploading}
+                    className="w-fit rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {uploading ? "Subiendo…" : "Subir foto"}
+                  </button>
+                </form>
+              )}
+            </section>
+          )}
 
           {canManage && (
             <section className="mb-8">

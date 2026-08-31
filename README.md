@@ -31,6 +31,8 @@ docker compose up --build
 
 Tras cambiar código, hace falta **reconstruir** las imágenes (`docker compose up --build`). Reiniciar los contenedores en Docker Desktop solo vuelve a arrancar las imágenes ya construidas y **no** incorpora cambios del código.
 
+Los adjuntos de incidencias se guardan en el volumen Docker `uploads_data` (montado en `UPLOAD_DIR=/app/uploads` del backend). Si ejecutas `docker compose down -v`, se borran junto con la base de datos.
+
 ## Desarrollo local
 
 1. Levanta solo Postgres:

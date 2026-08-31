@@ -7,4 +7,5 @@ build/
 .DS_Store
 coverage/
 .vite/
+uploads/
 _write_*.js

@@ -28,6 +28,8 @@ Descarga: `GET /incidents/:id/attachments/:attachmentId` devuelve el binario tra
 - **Domain:** `IncidentService`
 - **Driven:** `FileStorage` (`LocalFileStorage`), `IncidentAttachmentRepository`
 
+En Docker Compose, `LocalFileStorage` persiste en el volumen `uploads_data` montado en `UPLOAD_DIR=/app/uploads` del backend. En desarrollo local, el directorio por defecto es `uploads/` (configurable con `UPLOAD_DIR`).
+
 ## Errors
 - `400` sin fichero, tipo no permitido o > 5 MB
 - `403` técnico o ciudadano sobre incidencia ajena

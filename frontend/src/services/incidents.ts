@@ -128,3 +128,21 @@ export async function listAssignees(): Promise<AssigneeUser[]> {
   }
   return response.json() as Promise<AssigneeUser[]>;
 }
+
+export async function uploadIncidentAttachment(
+  incidentId: string,
+  file: File,
+): Promise<PublicIncidentAttachment> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${apiBase}/incidents/${incidentId}/attachments`, {
+    method: "POST",
+    credentials: "include",
+    body: formData,
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return response.json() as Promise<PublicIncidentAttachment>;
+}
