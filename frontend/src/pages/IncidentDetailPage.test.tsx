@@ -138,6 +138,15 @@ describe("IncidentDetailPage", () => {
     expect(getIncident).toHaveBeenCalledTimes(2);
   });
 
+  it("links back to home for citizens", async () => {
+    renderPage(citizen);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /volver al inicio/i }),
+    ).toHaveAttribute("href", "/");
+  });
+
   it("hides upload form for technicians", async () => {
     renderPage(technician);
 

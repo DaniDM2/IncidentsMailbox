@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { AuthUser } from "../services/auth";
 import {
   createIncident,
   listAssignees,
+  uploadIncidentAttachment,
   type AssigneeUser,
 } from "../services/incidents";
 import { listUsers, type ManagedUser } from "../services/users";
+import { validateAttachmentFile } from "./incidentAttachments";
 
 type CreateIncidentPageProps = {
   user: AuthUser;
@@ -39,6 +41,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
+  const [photos, setPhotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +73,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   }, [isAdmin]);
 
   if (!canCreate) {
-    return <Navigate to="/incidents" replace />;
+    return <Navigate to={user.role === "CITIZEN" ? "/" : "/incidents"} replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -89,6 +92,15 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
       return;
     }
 
+    for (const file of photos) {
+      const validationError = validateAttachmentFile(file);
+      if (validationError) {
+        setError(validationError);
+        setSubmitting(false);
+        return;
+      }
+    }
+
     try {
       const created = await createIncident({
         title: form.title,
@@ -99,12 +111,26 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
         ...(isAdmin && form.reporterId ? { reporterId: form.reporterId } : {}),
         ...(isAdmin && form.assigneeId ? { assigneeId: form.assigneeId } : {}),
       });
-      navigate(`/incidents/${created.id}`);
+
+      for (const file of photos) {
+        await uploadIncidentAttachment(created.id, file);
+      }
+
+      navigate(user.role === "CITIZEN" ? "/" : "/incidents");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear");
     } finally {
       setSubmitting(false);
     }
+  }
+
+  const backPath = user.role === "CITIZEN" ? "/" : "/incidents";
+  const backLabel =
+    user.role === "CITIZEN" ? "← Volver al inicio" : "← Volver al listado";
+
+  function handlePhotosChange(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files;
+    setPhotos(selected ? Array.from(selected) : []);
   }
 
   return (
@@ -117,10 +143,10 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
           Nueva incidencia
         </h1>
         <Link
-          to="/incidents"
+          to={backPath}
           className="text-sm font-semibold text-[var(--accent)] hover:underline"
         >
-          ← Volver al listado
+          {backLabel}
         </Link>
       </div>
 
@@ -188,6 +214,28 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
               className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
           </label>
+        </div>
+
+        <div className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
+          <label htmlFor="incident-photos">Fotos (opcional)</label>
+          <input
+            id="incident-photos"
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handlePhotosChange}
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+          />
+          <p className="text-sm text-[var(--muted)]">
+            JPEG, PNG o WebP. Máximo 5 MB por imagen.
+          </p>
+          {photos.length > 0 && (
+            <ul className="mt-1 flex flex-col gap-1 text-sm text-[var(--muted)]">
+              {photos.map((file) => (
+                <li key={`${file.name}-${file.size}`}>{file.name}</li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {isAdmin && (

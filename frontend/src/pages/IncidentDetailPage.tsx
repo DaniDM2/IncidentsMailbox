@@ -12,17 +12,11 @@ import {
   type PublicIncident,
 } from "../services/incidents";
 import { formatDate, STATUSES, statusLabels } from "./incidentLabels";
+import { validateAttachmentFile } from "./incidentAttachments";
 
 type IncidentDetailPageProps = {
   user: AuthUser;
 };
-
-const ALLOWED_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
-const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const { id = "" } = useParams();
@@ -122,12 +116,9 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
       setError("Selecciona una foto para subir");
       return;
     }
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setError("Solo se permiten imágenes JPEG, PNG o WebP");
-      return;
-    }
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      setError("La imagen no puede superar 5 MB");
+    const validationError = validateAttachmentFile(file);
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -146,6 +137,10 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     }
   }
 
+  const backPath = user.role === "CITIZEN" ? "/" : "/incidents";
+  const backLabel =
+    user.role === "CITIZEN" ? "← Volver al inicio" : "← Volver al listado";
+
   async function handleDelete() {
     if (!id || !incident) return;
     const ok = window.confirm(
@@ -156,7 +151,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     setError(null);
     try {
       await deleteIncident(id);
-      navigate("/incidents");
+      navigate(backPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo eliminar");
     }
@@ -179,10 +174,10 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
           Detalle de incidencia
         </h1>
         <Link
-          to="/incidents"
+          to={backPath}
           className="text-sm font-semibold text-[var(--accent)] hover:underline"
         >
-          ← Volver al listado
+          {backLabel}
         </Link>
       </div>
 
