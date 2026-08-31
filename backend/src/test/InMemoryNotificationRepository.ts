@@ -52,4 +52,20 @@ export class InMemoryNotificationRepository implements NotificationRepository {
       }
     }
   }
+
+  async deleteByIncidentAndUser(
+    incidentId: string,
+    userId: string,
+    type: Notification["type"],
+  ): Promise<void> {
+    for (const [id, notification] of this.notifications) {
+      if (
+        notification.incidentId === incidentId &&
+        notification.userId === userId &&
+        notification.type === type
+      ) {
+        this.notifications.delete(id);
+      }
+    }
+  }
 }

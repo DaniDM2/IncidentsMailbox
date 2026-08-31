@@ -466,6 +466,80 @@ describe("IncidentService", () => {
     expect(list[0]?.message).toBe("Te han asignado la incidencia «Issue»");
   });
 
+  it("removes assignment notification when assignee is cleared", async () => {
+    const { service, incidents, notifications } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: "tech-1" },
+    );
+    expect(await notifications.listByUser("tech-1")).toHaveLength(1);
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: null },
+    );
+
+    expect(await notifications.listByUser("tech-1")).toHaveLength(0);
+  });
+
+  it("removes assignment notification from previous assignee when reassigned", async () => {
+    const { service, incidents, notifications, users } = setup();
+    const now = new Date();
+    users.seed({
+      id: "tech-2",
+      email: "tech2@example.com",
+      name: "Tech Two",
+      role: "TECHNICIAN",
+      passwordHash: "hash",
+    });
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: "tech-1" },
+    );
+    expect(await notifications.listByUser("tech-1")).toHaveLength(1);
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: "tech-2" },
+    );
+
+    expect(await notifications.listByUser("tech-1")).toHaveLength(0);
+    expect(await notifications.listByUser("tech-2")).toHaveLength(1);
+  });
+
   it("creates a notification when admin assigns on create", async () => {
     const { service, notifications } = setup();
 

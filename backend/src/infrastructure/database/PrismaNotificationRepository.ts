@@ -61,4 +61,14 @@ export class PrismaNotificationRepository implements NotificationRepository {
       data: { readAt },
     });
   }
+
+  async deleteByIncidentAndUser(
+    incidentId: string,
+    userId: string,
+    type: NotificationType,
+  ): Promise<void> {
+    await prisma.notification.deleteMany({
+      where: { incidentId, userId, type },
+    });
+  }
 }

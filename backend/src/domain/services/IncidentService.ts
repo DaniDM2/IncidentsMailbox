@@ -252,6 +252,14 @@ export class IncidentService {
 
     if (
       data.assigneeId !== undefined &&
+      data.assigneeId !== incident.assigneeId &&
+      incident.assigneeId !== null
+    ) {
+      await this.revokeAssignmentNotification(incident.assigneeId, id);
+    }
+
+    if (
+      data.assigneeId !== undefined &&
       data.assigneeId !== null &&
       data.assigneeId !== incident.assigneeId &&
       data.assigneeId !== actor.userId
@@ -422,6 +430,17 @@ export class IncidentService {
       incidentId,
       message: `Te han asignado la incidencia «${title}»`,
     });
+  }
+
+  private async revokeAssignmentNotification(
+    userId: string,
+    incidentId: string,
+  ): Promise<void> {
+    await this.notifications.deleteByIncidentAndUser(
+      incidentId,
+      userId,
+      "INCIDENT_ASSIGNED",
+    );
   }
 
   private async assertValidAssignee(assigneeId: string): Promise<void> {

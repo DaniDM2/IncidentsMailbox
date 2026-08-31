@@ -1,27 +1,39 @@
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { listNotifications } from "../services/notifications";
+
+const REFRESH_MS = 30_000;
 
 export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-
+  const refreshUnreadCount = useCallback(() => {
     void listNotifications()
       .then((items) => {
-        if (!cancelled) {
-          setUnreadCount(items.filter((item) => !item.readAt).length);
-        }
+        setUnreadCount(items.filter((item) => !item.readAt).length);
       })
       .catch(() => {
-        if (!cancelled) setUnreadCount(0);
+        setUnreadCount(0);
       });
+  }, []);
+
+  useEffect(() => {
+    refreshUnreadCount();
+
+    const intervalId = window.setInterval(refreshUnreadCount, REFRESH_MS);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshUnreadCount();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, []);
+  }, [refreshUnreadCount]);
 
   const label =
     unreadCount > 0

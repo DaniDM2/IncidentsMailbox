@@ -149,6 +149,46 @@ describe("notifications HTTP", () => {
     expect(list.body[0].incidentId).toBe("i1");
   });
 
+  it("removes assignment notification when assignee is cleared", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const adminCookie = cookieFor("admin-1", "ADMIN");
+    const techCookie = cookieFor("tech-1", "TECHNICIAN");
+
+    await request(app)
+      .patch("/incidents/i1")
+      .set("Cookie", adminCookie)
+      .send({ assigneeId: "tech-1" });
+
+    const assigned = await request(app)
+      .get("/notifications")
+      .set("Cookie", techCookie);
+    expect(assigned.body).toHaveLength(1);
+
+    await request(app)
+      .patch("/incidents/i1")
+      .set("Cookie", adminCookie)
+      .send({ assigneeId: null });
+
+    const cleared = await request(app)
+      .get("/notifications")
+      .set("Cookie", techCookie);
+    expect(cleared.body).toHaveLength(0);
+  });
+
   it("forbids citizens from listing assignees", async () => {
     const res = await request(app)
       .get("/incidents/assignees")

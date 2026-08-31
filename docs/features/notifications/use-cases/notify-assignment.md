@@ -36,3 +36,4 @@ sequenceDiagram
 ## Reglas
 - Se crea notificación en `create` (admin con assignee) y en `update` cuando cambia `assigneeId`.
 - No se notifica si el actor se auto-asigna.
+- Se elimina la notificación de asignación del técnico anterior cuando se quita o cambia el `assigneeId`.

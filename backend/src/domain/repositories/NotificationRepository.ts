@@ -13,4 +13,9 @@ export interface NotificationRepository {
   findById(id: string): Promise<Notification | null>;
   markRead(id: string, readAt: Date): Promise<Notification>;
   markAllRead(userId: string, readAt: Date): Promise<void>;
+  deleteByIncidentAndUser(
+    incidentId: string,
+    userId: string,
+    type: NotificationType,
+  ): Promise<void>;
 }
