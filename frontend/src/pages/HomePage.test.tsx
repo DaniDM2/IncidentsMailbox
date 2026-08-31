@@ -87,6 +87,9 @@ describe("HomePage", () => {
       await screen.findByRole("link", { name: "1 notificaciones sin leer" }),
     ).toHaveAttribute("href", "/notifications");
     expect(screen.getByText("1")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/avisos de incidencias asignadas/i),
+    ).not.toBeInTheDocument();
   });
 
   it("hides notification bell for citizen", () => {

@@ -51,7 +51,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
             type="button"
             onClick={() => void handleLogout()}
             disabled={loggingOut}
-            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+            className="cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
           </button>
@@ -96,34 +96,19 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
           )}
 
           {canManageIncidents && (
-            <>
-              <li>
-                <Link
-                  to="/incidents"
-                  className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
-                >
-                  <span className="block text-base font-semibold text-[var(--ink)]">
-                    Incidencias
-                  </span>
-                  <span className="mt-1 block text-sm text-[var(--muted)]">
-                    Gestiona el listado completo de incidencias.
-                  </span>
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/notifications"
-                  className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
-                >
-                  <span className="block text-base font-semibold text-[var(--ink)]">
-                    Notificaciones
-                  </span>
-                  <span className="mt-1 block text-sm text-[var(--muted)]">
-                    Avisos de incidencias asignadas.
-                  </span>
-                </Link>
-              </li>
-            </>
+            <li>
+              <Link
+                to="/incidents"
+                className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
+              >
+                <span className="block text-base font-semibold text-[var(--ink)]">
+                  Incidencias
+                </span>
+                <span className="mt-1 block text-sm text-[var(--muted)]">
+                  Gestiona el listado completo de incidencias.
+                </span>
+              </Link>
+            </li>
           )}
 
           {isAdmin && (

@@ -32,7 +32,7 @@ export function NotificationBell() {
     <Link
       to="/notifications"
       aria-label={label}
-      className="relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--ink)] transition hover:border-[var(--accent)]"
+      className="relative inline-flex h-10 w-10 items-center justify-center text-[var(--ink)] cursor-pointer transition hover:text-[var(--accent)]"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
