@@ -121,7 +121,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Mailbox
+        Vivir Miranda · Mailbox
       </p>
       <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-4xl font-semibold tracking-tight text-[var(--ink)]">
@@ -147,12 +147,12 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
         <p className="text-[var(--muted)]">Incidencia no encontrada.</p>
       ) : (
         <>
-          <section className="mb-8 rounded-md border border-[#c5d0db] bg-white p-5">
+          <section className="mb-8 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-2xl font-semibold text-[var(--ink)]">
                 {incident.title}
               </h2>
-              <span className="rounded-full bg-[#e8eef4] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
+              <span className="rounded-full bg-[var(--badge)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
                 {statusLabels[incident.status]}
               </span>
             </div>
@@ -214,7 +214,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                     onChange={(e) =>
                       setStatus(e.target.value as IncidentStatus)
                     }
-                    className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
                   >
                     {STATUSES.map((item) => (
                       <option key={item} value={item}>
@@ -228,7 +228,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                   <select
                     value={assigneeId}
                     onChange={(e) => setAssigneeId(e.target.value)}
-                    className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
                   >
                     <option value="">Sin asignar</option>
                     {assignees.map((item) => (
@@ -253,7 +253,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
             <button
               type="button"
               onClick={() => void handleDelete()}
-              className="w-fit rounded-md border border-[#c5d0db] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--bad)]"
+              className="w-fit rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--bad)]"
             >
               Eliminar incidencia
             </button>

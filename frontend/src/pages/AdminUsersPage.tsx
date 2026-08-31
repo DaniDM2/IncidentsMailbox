@@ -159,7 +159,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Mailbox
+        Vivir Miranda · Mailbox
       </p>
       <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-4xl font-semibold tracking-tight text-[var(--ink)]">
@@ -191,7 +191,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               required
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
@@ -204,7 +204,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               onChange={(e) =>
                 setForm((f) => ({ ...f, email: e.target.value }))
               }
-              className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
@@ -218,7 +218,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               onChange={(e) =>
                 setForm((f) => ({ ...f, password: e.target.value }))
               }
-              className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
@@ -229,7 +229,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               onChange={(e) =>
                 setForm((f) => ({ ...f, role: e.target.value as Role }))
               }
-              className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             >
               {ROLES.map((role) => (
                 <option key={role} value={role}>
@@ -254,7 +254,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               <button
                 type="button"
                 onClick={startCreate}
-                className="rounded-md border border-[#c5d0db] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)]"
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)]"
               >
                 Cancelar
               </button>
@@ -276,7 +276,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
             {users.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d5dde6] py-3"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] py-3"
               >
                 <div>
                   <p className="font-semibold text-[var(--ink)]">{item.name}</p>
@@ -288,7 +288,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
                   <button
                     type="button"
                     onClick={() => startEdit(item)}
-                    className="rounded-md border border-[#c5d0db] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
+                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
                   >
                     Editar
                   </button>
@@ -296,7 +296,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
                     type="button"
                     onClick={() => void handleDelete(item)}
                     disabled={item.id === user.id}
-                    className="rounded-md border border-[#c5d0db] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--bad)] disabled:opacity-40"
+                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--bad)] disabled:opacity-40"
                   >
                     Eliminar
                   </button>

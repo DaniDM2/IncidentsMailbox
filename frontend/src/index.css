@@ -1,21 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #1a2332;
-  --muted: #5c6b7a;
-  --surface: #f0f4f8;
-  --accent: #0d6e6e;
-  --ok: #1b7f4e;
+  --brand-red: #981932;
+  --brand-red-dark: #7a1428;
+  --brand-blue: #0071bc;
+  --brand-green: #008f4c;
+
+  --ink: #1a1a1a;
+  --muted: #4b434b;
+  --surface: #f5f5f5;
+  --surface-elevated: #ffffff;
+  --border: #d5d5d5;
+  --badge: #f0e8ea;
+
+  --accent: var(--brand-red);
+  --accent-secondary: var(--brand-blue);
+  --ok: var(--brand-green);
   --bad: #b42318;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
   background:
-    radial-gradient(ellipse 80% 50% at 20% -10%, #c8e6e0 0%, transparent 55%),
-    radial-gradient(ellipse 70% 40% at 90% 10%, #d4e0f0 0%, transparent 50%),
+    radial-gradient(ellipse 80% 50% at 20% -10%, #f5e8eb 0%, transparent 55%),
+    radial-gradient(ellipse 70% 40% at 90% 10%, #e8eef5 0%, transparent 50%),
     var(--surface);
 }

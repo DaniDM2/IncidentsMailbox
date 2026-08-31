@@ -1,0 +1,95 @@
+---
+description: Estilos y UX alineados con el portal del Ayuntamiento de Miranda de Ebro
+globs: frontend/**/*
+alwaysApply: false
+---
+
+# Diseño frontend — Ayuntamiento de Miranda de Ebro
+
+Referencia visual: https://www.mirandadeebro.es/
+Marca: **Vivir Miranda** · Buzón ciudadano: **Mailbox**
+
+## Principios UX
+
+1. **Máximo 3 clics** a cualquier acción principal (crear incidencia, ver listado, notificaciones).
+2. **Tarjetas de acceso** en la home: título + subtítulo descriptivo, no solo iconos.
+3. **Jerarquía tipográfica clara**: eyebrow → H1 → lead → secciones H2.
+4. **Estados explícitos**: cargando, vacío, error — siempre con texto legible.
+5. **Accesibilidad**: contraste AA, `role="alert"` en errores, labels en inputs, foco visible.
+
+## Tokens CSS
+
+Definidos en `frontend/src/index.css`. Usar variables; no hardcodear colores.
+
+| Token | Uso |
+|---|---|
+| `--accent` | Acciones primarias, links activos (rojo institucional) |
+| `--accent-secondary` | Links informativos / servicios (azul) |
+| `--ink` | Texto principal |
+| `--muted` | Texto secundario |
+| `--surface` | Fondo de página |
+| `--surface-elevated` | Tarjetas, formularios |
+| `--border` | Bordes de inputs, tarjetas, separadores |
+| `--badge` | Fondo de badges de estado |
+| `--ok` | Éxito |
+| `--bad` | Errores |
+
+## Tipografía
+
+- Familia: `"Source Sans 3", "Segoe UI", system-ui, sans-serif`
+- Eyebrow: `text-sm font-semibold tracking-wide uppercase text-[var(--accent)]`
+- H1: `text-4xl font-semibold tracking-tight text-[var(--ink)]`
+- H2 sección: `text-lg font-semibold text-[var(--ink)]`
+- Lead: `text-base text-[var(--muted)]`
+
+## Layout
+
+- Contenedor: `mx-auto px-6 py-16` con `max-w-md` (formularios), `max-w-2xl` (home), `max-w-3xl` (listados).
+- Espaciado entre secciones: `mb-8` o `mb-10`.
+
+## Componentes
+
+### Tarjeta de navegación
+
+```tsx
+<Link className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]">
+  <span className="block text-base font-semibold text-[var(--ink)]">Título</span>
+  <span className="mt-1 block text-sm text-[var(--muted)]">Descripción.</span>
+</Link>
+```
+
+### Botón primario
+
+```tsx
+className="rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+```
+
+### Botón secundario
+
+```tsx
+className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"
+```
+
+### Input
+
+```tsx
+className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+```
+
+### Enlace “← Volver”
+
+```tsx
+className="text-sm font-semibold text-[var(--accent)] hover:underline"
+```
+
+## Copy
+
+- Español de España, formal pero directo.
+- Eyebrow de página: `Vivir Miranda · Mailbox`
+- Estados de carga con elipsis: “Cargando…”, “Entrando…”.
+
+## Qué evitar
+
+- Colores fuera de tokens (`#c5d0db`, `#0d6e6e`, etc.).
+- Botones solo con icono en flujos críticos.
+- Más de un estilo de tarjeta distinto en la misma página.

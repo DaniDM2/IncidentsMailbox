@@ -30,7 +30,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Mailbox
+        Vivir Miranda · Mailbox
       </p>
       <h1 className="mb-3 text-4xl font-semibold tracking-tight text-[var(--ink)]">
         Iniciar sesión
@@ -49,7 +49,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
         </label>
 
@@ -62,7 +62,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
         </label>
 

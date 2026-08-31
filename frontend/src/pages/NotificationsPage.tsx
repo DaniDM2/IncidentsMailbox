@@ -73,7 +73,7 @@ export function NotificationsPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Mailbox
+        Vivir Miranda · Mailbox
       </p>
       <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-4xl font-semibold tracking-tight text-[var(--ink)]">
@@ -95,7 +95,7 @@ export function NotificationsPage() {
           <button
             type="button"
             onClick={() => void handleMarkAllRead()}
-            className="rounded-md border border-[#c5d0db] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
           >
             Marcar todas como leídas
           </button>
@@ -118,7 +118,7 @@ export function NotificationsPage() {
             {notifications.map((notification) => (
               <li
                 key={notification.id}
-                className={`border-b border-[#d5dde6] py-3 ${
+                className={`border-b border-[var(--border)] py-3 ${
                   notification.readAt ? "opacity-70" : ""
                 }`}
               >
@@ -135,7 +135,7 @@ export function NotificationsPage() {
                     <Link
                       to={`/incidents/${notification.incidentId}`}
                       onClick={() => void handleMarkRead(notification)}
-                      className="rounded-md border border-[#c5d0db] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--accent)]"
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--accent)]"
                     >
                       Ver incidencia
                     </Link>
@@ -143,7 +143,7 @@ export function NotificationsPage() {
                       <button
                         type="button"
                         onClick={() => void handleMarkRead(notification)}
-                        className="rounded-md border border-[#c5d0db] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
+                        className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
                       >
                         Marcar leída
                       </button>

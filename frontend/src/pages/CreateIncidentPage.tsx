@@ -110,7 +110,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Mailbox
+        Vivir Miranda · Mailbox
       </p>
       <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-4xl font-semibold tracking-tight text-[var(--ink)]">
@@ -137,7 +137,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             required
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
@@ -149,7 +149,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             onChange={(e) =>
               setForm((f) => ({ ...f, description: e.target.value }))
             }
-            className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
@@ -160,7 +160,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             onChange={(e) =>
               setForm((f) => ({ ...f, address: e.target.value }))
             }
-            className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -173,7 +173,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
               onChange={(e) =>
                 setForm((f) => ({ ...f, latitude: e.target.value }))
               }
-              className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
@@ -185,7 +185,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
               onChange={(e) =>
                 setForm((f) => ({ ...f, longitude: e.target.value }))
               }
-              className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
           </label>
         </div>
@@ -199,7 +199,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, reporterId: e.target.value }))
                 }
-                className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
               >
                 <option value="">Yo (admin)</option>
                 {users.map((item) => (
@@ -216,7 +216,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, assigneeId: e.target.value }))
                 }
-                className="rounded-md border border-[#c5d0db] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
               >
                 <option value="">Sin asignar</option>
                 {assignees.map((item) => (

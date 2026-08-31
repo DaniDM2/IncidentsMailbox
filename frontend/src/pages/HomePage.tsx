@@ -55,7 +55,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
       <header className="mb-10 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-            Mailbox
+            Vivir Miranda · Mailbox
           </p>
           <h1 className="mb-2 text-4xl font-semibold tracking-tight text-[var(--ink)]">
             Inicio
@@ -68,7 +68,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
           type="button"
           onClick={() => void handleLogout()}
           disabled={loggingOut}
-          className="rounded-md border border-[#c5d0db] bg-white px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+          className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
         >
           {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
         </button>
@@ -85,7 +85,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
               <li>
                 <Link
                   to="/incidents"
-                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                  className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
                 >
                   <span className="block text-base font-semibold text-[var(--ink)]">
                     Mis incidencias
@@ -98,7 +98,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
               <li>
                 <Link
                   to="/incidents/new"
-                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                  className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
                 >
                   <span className="block text-base font-semibold text-[var(--ink)]">
                     Reportar incidencia
@@ -116,7 +116,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
               <li>
                 <Link
                   to="/incidents"
-                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                  className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
                 >
                   <span className="block text-base font-semibold text-[var(--ink)]">
                     Incidencias
@@ -129,7 +129,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
               <li>
                 <Link
                   to="/notifications"
-                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                  className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
                 >
                   <span className="flex items-center gap-2 text-base font-semibold text-[var(--ink)]">
                     Notificaciones
@@ -151,7 +151,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
             <li>
               <Link
                 to="/admin/users"
-                className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
               >
                 <span className="block text-base font-semibold text-[var(--ink)]">
                   Gestionar usuarios

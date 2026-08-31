@@ -43,7 +43,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Mailbox
+        Vivir Miranda · Mailbox
       </p>
       <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-4xl font-semibold tracking-tight text-[var(--ink)]">
@@ -84,7 +84,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
             {incidents.map((incident) => (
               <li
                 key={incident.id}
-                className="border-b border-[#d5dde6] py-3"
+                className="border-b border-[var(--border)] py-3"
               >
                 <Link
                   to={`/incidents/${incident.id}`}
@@ -94,7 +94,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
                     <p className="font-semibold text-[var(--ink)]">
                       {incident.title}
                     </p>
-                    <span className="rounded-full bg-[#e8eef4] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
+                    <span className="rounded-full bg-[var(--badge)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
                       {statusLabels[incident.status]}
                     </span>
                   </div>
