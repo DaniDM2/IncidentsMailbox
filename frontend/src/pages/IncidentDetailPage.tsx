@@ -11,6 +11,7 @@ import {
   type IncidentStatus,
   type PublicIncident,
 } from "../services/incidents";
+import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import { formatDate, STATUSES, statusLabels } from "./incidentLabels";
 import { validateAttachmentFile } from "./incidentAttachments";
 
@@ -91,13 +92,11 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     setError(null);
 
     try {
-      const updated = await updateIncident(id, {
+      await updateIncident(id, {
         status,
         assigneeId: assigneeId || null,
       });
-      setIncident(updated);
-      setStatus(updated.status);
-      setAssigneeId(updated.assigneeId ?? "");
+      navigate(-1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo actualizar");
     } finally {
@@ -198,9 +197,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
               <h2 className="text-2xl font-semibold text-[var(--ink)]">
                 {incident.title}
               </h2>
-              <span className="rounded-full bg-[var(--badge)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
-                {statusLabels[incident.status]}
-              </span>
+              <IncidentStatusBadge status={incident.status} />
             </div>
             <p className="mb-4 text-[var(--ink)]">{incident.description}</p>
             <dl className="grid gap-2 text-sm">

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AuthUser } from "../services/auth";
+import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import { listIncidents, type PublicIncident } from "../services/incidents";
-import { formatDate, statusLabels } from "./incidentLabels";
+import { formatDate } from "./incidentLabels";
 
 type IncidentsPageProps = {
   user: AuthUser;
@@ -94,9 +95,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
                     <p className="font-semibold text-[var(--ink)]">
                       {incident.title}
                     </p>
-                    <span className="rounded-full bg-[var(--badge)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
-                      {statusLabels[incident.status]}
-                    </span>
+                    <IncidentStatusBadge status={incident.status} />
                   </div>
                   <p className="mt-1 text-sm text-[var(--muted)]">
                     {incident.address} · {formatDate(incident.createdAt)}

@@ -8,6 +8,7 @@ const getIncident = vi.fn();
 const listAssignees = vi.fn();
 const updateIncident = vi.fn();
 const uploadIncidentAttachment = vi.fn();
+const navigate = vi.fn();
 
 vi.mock("../services/incidents", () => ({
   getIncident: (...args: unknown[]) => getIncident(...args),
@@ -17,6 +18,14 @@ vi.mock("../services/incidents", () => ({
     uploadIncidentAttachment(...args),
   deleteIncident: vi.fn(),
 }));
+
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual("react-router-dom");
+  return {
+    ...actual,
+    useNavigate: () => navigate,
+  };
+});
 
 const technician = {
   id: "tech-1",
@@ -66,6 +75,7 @@ describe("IncidentDetailPage", () => {
     listAssignees.mockReset();
     updateIncident.mockReset();
     uploadIncidentAttachment.mockReset();
+    navigate.mockReset();
     getIncident.mockResolvedValue(incident);
     listAssignees.mockResolvedValue([
       {
@@ -105,6 +115,7 @@ describe("IncidentDetailPage", () => {
         assigneeId: "tech-1",
       });
     });
+    expect(navigate).toHaveBeenCalledWith(-1);
   });
 
   it("lets citizens upload attachments on their incidents", async () => {

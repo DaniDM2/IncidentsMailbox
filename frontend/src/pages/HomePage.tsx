@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { NotificationBell } from "../components/NotificationBell";
+import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
 import { listIncidents, type PublicIncident } from "../services/incidents";
-import { formatDate, isOpenIncident, statusLabels } from "./incidentLabels";
+import { formatDate, isOpenIncident } from "./incidentLabels";
 
 type HomePageProps = {
   user: AuthUser;
@@ -126,9 +127,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
                       <p className="font-semibold text-[var(--ink)]">
                         {incident.title}
                       </p>
-                      <span className="rounded-full bg-[var(--badge)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]">
-                        {statusLabels[incident.status]}
-                      </span>
+                      <IncidentStatusBadge status={incident.status} />
                     </div>
                     <p className="mt-1 text-sm text-[var(--muted)]">
                       {incident.address} · {formatDate(incident.createdAt)}

@@ -13,6 +13,15 @@
   --border: #d5d5d5;
   --badge: #f0e8ea;
 
+  --status-open-bg: #e8eef5;
+  --status-open-fg: var(--accent-secondary);
+  --status-in-progress-bg: #fef3e2;
+  --status-in-progress-fg: #9a6700;
+  --status-resolved-bg: #e6f5ed;
+  --status-resolved-fg: var(--ok);
+  --status-closed-bg: #ebebeb;
+  --status-closed-fg: var(--muted);
+
   --accent: var(--brand-red);
   --accent-secondary: var(--brand-blue);
   --ok: var(--brand-green);
