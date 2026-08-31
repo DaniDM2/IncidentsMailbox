@@ -13,9 +13,10 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors.js";
-import type { Role } from "../entities/User.js";
+import { toPublicUser, type PublicUser, type Role } from "../entities/User.js";
 import type { IncidentAttachmentRepository } from "../repositories/IncidentAttachmentRepository.js";
 import type { IncidentRepository } from "../repositories/IncidentRepository.js";
+import type { NotificationRepository } from "../repositories/NotificationRepository.js";
 import type { UserRepository } from "../repositories/UserRepository.js";
 import type { FileStorage } from "./FileStorage.js";
 
@@ -99,6 +100,7 @@ export class IncidentService {
     private readonly attachments: IncidentAttachmentRepository,
     private readonly users: UserRepository,
     private readonly files: FileStorage,
+    private readonly notifications: NotificationRepository,
   ) {}
 
   async create(actor: Actor, data: CreateIncidentData): Promise<PublicIncident> {
@@ -142,7 +144,19 @@ export class IncidentService {
       assigneeId,
     });
 
+    if (assigneeId && assigneeId !== actor.userId) {
+      await this.notifyAssignment(assigneeId, incident.id, title);
+    }
+
     return this.toPublic(incident.id);
+  }
+
+  async listAssignees(actor: Actor): Promise<PublicUser[]> {
+    if (actor.role !== "TECHNICIAN" && actor.role !== "ADMIN") {
+      throw new ForbiddenError();
+    }
+    const users = await this.users.listByRoles(["TECHNICIAN", "ADMIN"]);
+    return users.map(toPublicUser);
   }
 
   async list(actor: Actor): Promise<PublicIncident[]> {
@@ -214,6 +228,16 @@ export class IncidentService {
     }
 
     await this.incidents.update(id, patch);
+
+    if (
+      data.assigneeId !== undefined &&
+      data.assigneeId !== null &&
+      data.assigneeId !== incident.assigneeId &&
+      data.assigneeId !== actor.userId
+    ) {
+      await this.notifyAssignment(data.assigneeId, id, incident.title);
+    }
+
     return this.toPublic(id);
   }
 
@@ -321,6 +345,19 @@ export class IncidentService {
     if (current === "CLOSED" && next !== "CLOSED" && actor.role !== "ADMIN") {
       throw new ForbiddenError("Only admins can reopen closed incidents");
     }
+  }
+
+  private async notifyAssignment(
+    userId: string,
+    incidentId: string,
+    title: string,
+  ): Promise<void> {
+    await this.notifications.create({
+      userId,
+      type: "INCIDENT_ASSIGNED",
+      incidentId,
+      message: `Te han asignado la incidencia «${title}»`,
+    });
   }
 
   private async assertValidAssignee(assigneeId: string): Promise<void> {

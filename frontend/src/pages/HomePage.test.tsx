@@ -12,6 +12,10 @@ vi.mock("../services/auth", async (importOriginal) => {
   };
 });
 
+vi.mock("../services/notifications", () => ({
+  listNotifications: vi.fn().mockResolvedValue([]),
+}));
+
 function renderHome(user: AuthUser) {
   return render(
     <MemoryRouter>
@@ -34,7 +38,7 @@ describe("HomePage", () => {
     ).toHaveAttribute("href", "/admin/users");
   });
 
-  it("hides manage users link for citizen", () => {
+  it("shows incident links for citizen", () => {
     renderHome({
       id: "2",
       email: "ciudadano@mailbox.local",
@@ -45,6 +49,11 @@ describe("HomePage", () => {
     expect(
       screen.queryByRole("link", { name: /gestionar usuarios/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText(/próximamente/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /mis incidencias/i }),
+    ).toHaveAttribute("href", "/incidents");
+    expect(
+      screen.getByRole("link", { name: /reportar incidencia/i }),
+    ).toHaveAttribute("href", "/incidents/new");
   });
 });

@@ -31,6 +31,14 @@ export class InMemoryUserRepository implements UserRepository {
       .sort((a, b) => a.email.localeCompare(b.email));
   }
 
+  async listByRoles(roles: Role[]): Promise<User[]> {
+    const allowed = new Set(roles);
+    return [...this.users.values()]
+      .filter((u) => allowed.has(u.role))
+      .map((u) => ({ ...u }))
+      .sort((a, b) => a.email.localeCompare(b.email));
+  }
+
   async create(input: CreateUserInput): Promise<User> {
     this.seq += 1;
     const user: User = {

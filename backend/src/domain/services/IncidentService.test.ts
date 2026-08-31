@@ -4,14 +4,22 @@ import { IncidentService } from "./IncidentService.js";
 import { FakeFileStorage } from "../../test/FakeFileStorage.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
+import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
 
 function setup() {
   const users = new InMemoryUserRepository();
   const incidents = new InMemoryIncidentRepository();
   const attachments = new InMemoryIncidentAttachmentRepository();
+  const notifications = new InMemoryNotificationRepository();
   const files = new FakeFileStorage();
-  const service = new IncidentService(incidents, attachments, users, files);
+  const service = new IncidentService(
+    incidents,
+    attachments,
+    users,
+    files,
+    notifications,
+  );
 
   users.seed({
     id: "citizen-1",
@@ -35,7 +43,7 @@ function setup() {
     passwordHash: "hash",
   });
 
-  return { service, incidents, users, attachments, files };
+  return { service, incidents, users, attachments, files, notifications };
 }
 
 describe("IncidentService", () => {
@@ -271,6 +279,123 @@ describe("IncidentService", () => {
         },
       ),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("creates a notification when assignee changes on update", async () => {
+    const { service, incidents, notifications } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: "tech-1" },
+    );
+
+    const list = await notifications.listByUser("tech-1");
+    expect(list).toHaveLength(1);
+    expect(list[0]?.message).toBe("Te han asignado la incidencia «Issue»");
+  });
+
+  it("creates a notification when admin assigns on create", async () => {
+    const { service, notifications } = setup();
+
+    await service.create(
+      { userId: "admin-1", role: "ADMIN" },
+      {
+        title: "Nueva",
+        description: "Desc",
+        address: "Calle 1",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+      },
+    );
+
+    const list = await notifications.listByUser("tech-1");
+    expect(list).toHaveLength(1);
+  });
+
+  it("does not notify when assignee is unchanged", async () => {
+    const { service, incidents, notifications } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: "tech-1", status: "IN_PROGRESS" },
+    );
+
+    expect(await notifications.listByUser("tech-1")).toHaveLength(0);
+  });
+
+  it("does not notify when actor self-assigns", async () => {
+    const { service, incidents, notifications } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      "i1",
+      { assigneeId: "tech-1" },
+    );
+
+    expect(await notifications.listByUser("tech-1")).toHaveLength(0);
+  });
+
+  it("lists assignees for technician and admin", async () => {
+    const { service } = setup();
+
+    const assignees = await service.listAssignees({
+      userId: "tech-1",
+      role: "TECHNICIAN",
+    });
+
+    expect(assignees.map((u) => u.id).sort()).toEqual(["admin-1", "tech-1"]);
+  });
+
+  it("forbids citizens from listing assignees", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.listAssignees({ userId: "citizen-1", role: "CITIZEN" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("deletes incidents only for admin", async () => {

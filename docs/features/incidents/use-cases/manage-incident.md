@@ -20,6 +20,10 @@ sequenceDiagram
     IncidentService->>UserRepository: findById(assigneeId)
   end
   IncidentService->>IncidentRepository: update(id, patch)
+  opt assigneeId changed
+    IncidentService->>UserRepository: findById(assigneeId)
+    IncidentService->>NotificationRepository: create(...)
+  end
   IncidentService-->>IncidentController: PublicIncident
   IncidentController-->>Client: 200 JSON
 ```
@@ -27,7 +31,7 @@ sequenceDiagram
 ## Ports & adapters
 - **Driving:** `IncidentController`
 - **Domain:** `IncidentService`
-- **Driven:** `IncidentRepository`, `UserRepository`
+- **Driven:** `IncidentRepository`, `UserRepository`, `NotificationRepository`
 
 ## Errors
 - `403` ciudadano intenta editar; técnico intenta reabrir `CLOSED`

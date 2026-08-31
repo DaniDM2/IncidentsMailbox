@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
+import { listNotifications } from "../services/notifications";
 
 type HomePageProps = {
   user: AuthUser;
@@ -16,7 +17,28 @@ const roleLabels: Record<Role, string> = {
 
 export function HomePage({ user, onLoggedOut }: HomePageProps) {
   const [loggingOut, setLoggingOut] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const isAdmin = user.role === "ADMIN";
+  const isCitizen = user.role === "CITIZEN";
+  const canManageIncidents = user.role === "TECHNICIAN" || isAdmin;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void listNotifications()
+      .then((items) => {
+        if (!cancelled) {
+          setUnreadCount(items.filter((item) => !item.readAt).length);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setUnreadCount(0);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -57,8 +79,75 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
           Funcionalidades
         </h2>
 
-        {isAdmin ? (
-          <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-3">
+          {isCitizen && (
+            <>
+              <li>
+                <Link
+                  to="/incidents"
+                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                >
+                  <span className="block text-base font-semibold text-[var(--ink)]">
+                    Mis incidencias
+                  </span>
+                  <span className="mt-1 block text-sm text-[var(--muted)]">
+                    Consulta el estado de tus reportes.
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/incidents/new"
+                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                >
+                  <span className="block text-base font-semibold text-[var(--ink)]">
+                    Reportar incidencia
+                  </span>
+                  <span className="mt-1 block text-sm text-[var(--muted)]">
+                    Crea un nuevo reporte ciudadano.
+                  </span>
+                </Link>
+              </li>
+            </>
+          )}
+
+          {canManageIncidents && (
+            <>
+              <li>
+                <Link
+                  to="/incidents"
+                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                >
+                  <span className="block text-base font-semibold text-[var(--ink)]">
+                    Incidencias
+                  </span>
+                  <span className="mt-1 block text-sm text-[var(--muted)]">
+                    Gestiona el listado completo de incidencias.
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/notifications"
+                  className="block rounded-md border border-[#c5d0db] bg-white px-5 py-4 transition hover:border-[var(--accent)]"
+                >
+                  <span className="flex items-center gap-2 text-base font-semibold text-[var(--ink)]">
+                    Notificaciones
+                    {unreadCount > 0 && (
+                      <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-white">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-sm text-[var(--muted)]">
+                    Avisos de incidencias asignadas.
+                  </span>
+                </Link>
+              </li>
+            </>
+          )}
+
+          {isAdmin && (
             <li>
               <Link
                 to="/admin/users"
@@ -72,12 +161,8 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
                 </span>
               </Link>
             </li>
-          </ul>
-        ) : (
-          <p className="text-base text-[var(--muted)]">
-            Próximamente habrá más funcionalidades disponibles para tu rol.
-          </p>
-        )}
+          )}
+        </ul>
       </section>
     </main>
   );

@@ -1,0 +1,130 @@
+import type { Role } from "./auth";
+
+export type IncidentStatus =
+  | "OPEN"
+  | "IN_PROGRESS"
+  | "RESOLVED"
+  | "CLOSED";
+
+export type PublicIncidentAttachment = {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  url: string;
+};
+
+export type PublicIncident = {
+  id: string;
+  title: string;
+  description: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  status: IncidentStatus;
+  reporterId: string;
+  assigneeId: string | null;
+  attachments: PublicIncidentAttachment[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AssigneeUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+};
+
+const apiBase = import.meta.env.VITE_API_URL ?? "";
+
+async function parseError(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: string;
+  } | null;
+  return body?.error ?? `Request failed (${response.status})`;
+}
+
+export async function listIncidents(): Promise<PublicIncident[]> {
+  const response = await fetch(`${apiBase}/incidents`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return response.json() as Promise<PublicIncident[]>;
+}
+
+export async function getIncident(id: string): Promise<PublicIncident> {
+  const response = await fetch(`${apiBase}/incidents/${id}`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return response.json() as Promise<PublicIncident>;
+}
+
+export async function createIncident(input: {
+  title: string;
+  description: string;
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  reporterId?: string;
+  assigneeId?: string | null;
+}): Promise<PublicIncident> {
+  const response = await fetch(`${apiBase}/incidents`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return response.json() as Promise<PublicIncident>;
+}
+
+export async function updateIncident(
+  id: string,
+  input: {
+    title?: string;
+    description?: string;
+    address?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    status?: IncidentStatus;
+    assigneeId?: string | null;
+  },
+): Promise<PublicIncident> {
+  const response = await fetch(`${apiBase}/incidents/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return response.json() as Promise<PublicIncident>;
+}
+
+export async function deleteIncident(id: string): Promise<void> {
+  const response = await fetch(`${apiBase}/incidents/${id}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+}
+
+export async function listAssignees(): Promise<AssigneeUser[]> {
+  const response = await fetch(`${apiBase}/incidents/assignees`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return response.json() as Promise<AssigneeUser[]>;
+}

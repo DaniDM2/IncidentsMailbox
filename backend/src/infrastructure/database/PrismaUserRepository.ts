@@ -33,6 +33,14 @@ export class PrismaUserRepository implements UserRepository {
     return rows.map(mapUser);
   }
 
+  async listByRoles(roles: Role[]): Promise<User[]> {
+    const rows = await prisma.user.findMany({
+      where: { role: { in: roles } },
+      orderBy: { email: "asc" },
+    });
+    return rows.map(mapUser);
+  }
+
   async create(input: CreateUserInput): Promise<User> {
     const row = await prisma.user.create({
       data: {

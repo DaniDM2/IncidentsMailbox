@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
+import { CreateIncidentPage } from "./pages/CreateIncidentPage";
 import { HomePage } from "./pages/HomePage";
+import { IncidentDetailPage } from "./pages/IncidentDetailPage";
+import { IncidentsPage } from "./pages/IncidentsPage";
 import { LoginPage } from "./pages/LoginPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { fetchMe, type AuthUser } from "./services/auth";
 
 type SessionState =
@@ -26,6 +30,16 @@ function AuthenticatedApp({
           element={<HomePage user={user} onLoggedOut={onLoggedOut} />}
         />
         <Route path="/admin/users" element={<AdminUsersPage user={user} />} />
+        <Route path="/incidents" element={<IncidentsPage user={user} />} />
+        <Route
+          path="/incidents/new"
+          element={<CreateIncidentPage user={user} />}
+        />
+        <Route
+          path="/incidents/:id"
+          element={<IncidentDetailPage user={user} />}
+        />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

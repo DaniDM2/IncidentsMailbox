@@ -20,16 +20,21 @@ enum IncidentStatus {
   CLOSED
 }
 
+enum NotificationType {
+  INCIDENT_ASSIGNED
+}
+
 model User {
-  id                 String     @id @default(cuid())
-  email              String     @unique
+  id                 String         @id @default(cuid())
+  email              String         @unique
   passwordHash       String
   name               String
   role               Role
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
-  reportedIncidents  Incident[] @relation("ReportedIncidents")
-  assignedIncidents  Incident[] @relation("AssignedIncidents")
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  reportedIncidents  Incident[]     @relation("ReportedIncidents")
+  assignedIncidents  Incident[]     @relation("AssignedIncidents")
+  notifications      Notification[]
 }
 
 model Incident {
@@ -44,9 +49,22 @@ model Incident {
   assigneeId  String?
   reporter    User                 @relation("ReportedIncidents", fields: [reporterId], references: [id])
   assignee    User?                @relation("AssignedIncidents", fields: [assigneeId], references: [id])
-  attachments IncidentAttachment[]
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
+  attachments   IncidentAttachment[]
+  notifications Notification[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model Notification {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id])
+  type       NotificationType
+  incidentId String
+  incident   Incident         @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  message    String
+  readAt     DateTime?
+  createdAt  DateTime         @default(now())
 }
 
 model IncidentAttachment {

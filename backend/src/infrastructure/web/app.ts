@@ -5,6 +5,7 @@ import multer from "multer";
 import { AuthController } from "../../application/controllers/AuthController.js";
 import { HealthController } from "../../application/controllers/HealthController.js";
 import { IncidentController } from "../../application/controllers/IncidentController.js";
+import { NotificationController } from "../../application/controllers/NotificationController.js";
 import { UserController } from "../../application/controllers/UserController.js";
 import {
   createAuthMiddleware,
@@ -12,10 +13,12 @@ import {
 } from "../../application/middleware/authMiddleware.js";
 import type { IncidentAttachmentRepository } from "../../domain/repositories/IncidentAttachmentRepository.js";
 import type { IncidentRepository } from "../../domain/repositories/IncidentRepository.js";
+import type { NotificationRepository } from "../../domain/repositories/NotificationRepository.js";
 import type { UserRepository } from "../../domain/repositories/UserRepository.js";
 import { AuthService } from "../../domain/services/AuthService.js";
 import type { FileStorage } from "../../domain/services/FileStorage.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
+import { NotificationService } from "../../domain/services/NotificationService.js";
 import type { PasswordHasher } from "../../domain/services/PasswordHasher.js";
 import type { TokenService } from "../../domain/services/TokenService.js";
 import { UserService } from "../../domain/services/UserService.js";
@@ -23,6 +26,7 @@ import { BcryptPasswordHasher } from "../auth/password.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
 import { PrismaIncidentAttachmentRepository } from "../database/PrismaIncidentAttachmentRepository.js";
 import { PrismaIncidentRepository } from "../database/PrismaIncidentRepository.js";
+import { PrismaNotificationRepository } from "../database/PrismaNotificationRepository.js";
 import { PrismaUserRepository } from "../database/PrismaUserRepository.js";
 import { LocalFileStorage } from "../storage/LocalFileStorage.js";
 
@@ -30,6 +34,7 @@ export type AppDependencies = {
   userRepository?: UserRepository;
   incidentRepository?: IncidentRepository;
   incidentAttachmentRepository?: IncidentAttachmentRepository;
+  notificationRepository?: NotificationRepository;
   fileStorage?: FileStorage;
   tokenService?: TokenService;
   passwordHasher?: PasswordHasher;
@@ -44,6 +49,8 @@ export function createApp(deps: AppDependencies = {}) {
   const incidentAttachmentRepository =
     deps.incidentAttachmentRepository ??
     new PrismaIncidentAttachmentRepository();
+  const notificationRepository =
+    deps.notificationRepository ?? new PrismaNotificationRepository();
   const fileStorage =
     deps.fileStorage ??
     new LocalFileStorage(process.env.UPLOAD_DIR ?? "uploads");
@@ -61,10 +68,13 @@ export function createApp(deps: AppDependencies = {}) {
     incidentAttachmentRepository,
     userRepository,
     fileStorage,
+    notificationRepository,
   );
+  const notificationService = new NotificationService(notificationRepository);
   const authController = new AuthController(authService);
   const userController = new UserController(userService);
   const incidentController = new IncidentController(incidentService);
+  const notificationController = new NotificationController(notificationService);
   const requireAuth = createAuthMiddleware(tokenService);
   const healthController = new HealthController();
   const upload = multer({
@@ -121,6 +131,10 @@ export function createApp(deps: AppDependencies = {}) {
     void incidentController.list(req, res);
   });
 
+  app.get("/incidents/assignees", requireAuth, (req, res) => {
+    void incidentController.listAssignees(req, res);
+  });
+
   app.get("/incidents/:id", requireAuth, (req, res) => {
     void incidentController.getById(req, res);
   });
@@ -149,6 +163,18 @@ export function createApp(deps: AppDependencies = {}) {
       void incidentController.downloadAttachment(req, res);
     },
   );
+
+  app.get("/notifications", requireAuth, (req, res) => {
+    void notificationController.list(req, res);
+  });
+
+  app.patch("/notifications/read-all", requireAuth, (req, res) => {
+    void notificationController.markAllRead(req, res);
+  });
+
+  app.patch("/notifications/:id/read", requireAuth, (req, res) => {
+    void notificationController.markRead(req, res);
+  });
 
   return app;
 }

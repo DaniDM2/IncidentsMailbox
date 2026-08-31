@@ -1,7 +1,7 @@
 # Feature docs
 
 Path: `docs/features/{bounded-context}/use-cases/{use-case-name}.md`  
-Contexts: `auth`, `users`, `incidents`. Only for new use cases (not refactors/bugfixes). Brief (≈ one screen).
+Contexts: `auth`, `users`, `incidents`, `notifications`. Only for new use cases (not refactors/bugfixes). Brief (≈ one screen).
 
 ## Template
 

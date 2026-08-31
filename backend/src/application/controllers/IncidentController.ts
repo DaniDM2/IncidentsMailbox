@@ -88,6 +88,15 @@ export class IncidentController {
     }
   }
 
+  async listAssignees(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const assignees = await this.incidents.listAssignees(actorFrom(req));
+      res.status(200).json(assignees);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
   async getById(req: AuthenticatedRequest, res: Response): Promise<void> {
     const id = typeof req.params.id === "string" ? req.params.id : "";
     if (!id) {

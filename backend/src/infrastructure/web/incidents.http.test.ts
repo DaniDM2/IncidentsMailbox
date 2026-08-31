@@ -6,6 +6,7 @@ import { FakeFileStorage } from "../../test/FakeFileStorage.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
+import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
 
 const JWT_SECRET = "test-secret-for-incidents";
@@ -14,6 +15,7 @@ describe("incidents HTTP", () => {
   let users: InMemoryUserRepository;
   let incidents: InMemoryIncidentRepository;
   let attachments: InMemoryIncidentAttachmentRepository;
+  let notifications: InMemoryNotificationRepository;
   let files: FakeFileStorage;
   let tokens: JwtTokenService;
   let app: ReturnType<typeof createApp>;
@@ -22,6 +24,7 @@ describe("incidents HTTP", () => {
     users = new InMemoryUserRepository();
     incidents = new InMemoryIncidentRepository();
     attachments = new InMemoryIncidentAttachmentRepository();
+    notifications = new InMemoryNotificationRepository();
     files = new FakeFileStorage();
     tokens = new JwtTokenService(JWT_SECRET);
 
@@ -51,6 +54,7 @@ describe("incidents HTTP", () => {
       userRepository: users,
       incidentRepository: incidents,
       incidentAttachmentRepository: attachments,
+      notificationRepository: notifications,
       fileStorage: files,
       tokenService: tokens,
       passwordHasher: new FakePasswordHasher(),
