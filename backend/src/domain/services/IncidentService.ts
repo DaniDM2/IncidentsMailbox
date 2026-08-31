@@ -155,6 +155,13 @@ export class IncidentService {
     if (actor.role !== "TECHNICIAN" && actor.role !== "ADMIN") {
       throw new ForbiddenError();
     }
+    if (actor.role === "TECHNICIAN") {
+      const technician = await this.users.findById(actor.userId);
+      if (!technician) {
+        throw new NotFoundError("User not found");
+      }
+      return [toPublicUser(technician)];
+    }
     const users = await this.users.listByRoles(["TECHNICIAN", "ADMIN"]);
     return users.map(toPublicUser);
   }
@@ -216,15 +223,29 @@ export class IncidentService {
 
     if (data.status !== undefined) {
       assertStatus(data.status);
-      this.assertStatusTransition(actor, incident.status, data.status);
+      this.assertStatusTransition(actor, incident, data.status);
       patch.status = data.status;
     }
 
     if (data.assigneeId !== undefined) {
-      if (data.assigneeId !== null) {
+      if (actor.role === "TECHNICIAN") {
+        this.assertTechnicianAssignee(actor, incident, data.assigneeId);
+      } else if (data.assigneeId !== null) {
         await this.assertValidAssignee(data.assigneeId);
       }
       patch.assigneeId = data.assigneeId;
+    }
+
+    if (
+      patch.assigneeId !== undefined &&
+      patch.assigneeId !== null &&
+      patch.assigneeId !== incident.assigneeId &&
+      incident.status === "OPEN"
+    ) {
+      const assignee = await this.users.findById(patch.assigneeId);
+      if (assignee?.role === "TECHNICIAN") {
+        patch.status = "IN_PROGRESS";
+      }
     }
 
     await this.incidents.update(id, patch);
@@ -339,11 +360,49 @@ export class IncidentService {
 
   private assertStatusTransition(
     actor: Actor,
-    current: IncidentStatus,
+    incident: { status: IncidentStatus; assigneeId: string | null },
     next: IncidentStatus,
   ): void {
-    if (current === "CLOSED" && next !== "CLOSED" && actor.role !== "ADMIN") {
+    if (next === incident.status) return;
+
+    if (actor.role === "TECHNICIAN") {
+      if (incident.assigneeId !== actor.userId) {
+        throw new ForbiddenError(
+          "Technicians can only update incidents assigned to them",
+        );
+      }
+      if (next !== "RESOLVED") {
+        throw new ForbiddenError(
+          "Technicians can only mark incidents as resolved",
+        );
+      }
+    }
+
+    if (
+      incident.status === "CLOSED" &&
+      next !== "CLOSED" &&
+      actor.role !== "ADMIN"
+    ) {
       throw new ForbiddenError("Only admins can reopen closed incidents");
+    }
+  }
+
+  private assertTechnicianAssignee(
+    actor: Actor,
+    incident: { assigneeId: string | null },
+    assigneeId: string | null,
+  ): void {
+    if (assigneeId !== null && assigneeId !== actor.userId) {
+      throw new ForbiddenError(
+        "Technicians can only assign incidents to themselves",
+      );
+    }
+    if (
+      assigneeId === actor.userId &&
+      incident.assigneeId !== null &&
+      incident.assigneeId !== actor.userId
+    ) {
+      throw new ForbiddenError("Incident is assigned to another technician");
     }
   }
 

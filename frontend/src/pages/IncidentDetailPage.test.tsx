@@ -99,14 +99,16 @@ describe("IncidentDetailPage", () => {
     });
   });
 
-  it("lets technicians update status", async () => {
+  it("lets technicians self-assign incidents", async () => {
     const user = userEvent.setup();
     renderPage(technician);
 
     expect(await screen.findByText("Farola rota")).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Estado"), "IN_PROGRESS");
-    await user.selectOptions(screen.getByLabelText("Técnico asignado"), "tech-1");
+    await user.selectOptions(
+      screen.getByLabelText("Asignarme la incidencia"),
+      "tech-1",
+    );
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     await waitFor(() => {
@@ -116,6 +118,48 @@ describe("IncidentDetailPage", () => {
       });
     });
     expect(navigate).toHaveBeenCalledWith(-1);
+  });
+
+  it("lets assigned technicians mark incidents as resolved", async () => {
+    const user = userEvent.setup();
+    getIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-1",
+      status: "IN_PROGRESS",
+    });
+    updateIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-1",
+      status: "RESOLVED",
+    });
+
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Estado"), "RESOLVED");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(updateIncident).toHaveBeenCalledWith("i1", {
+        status: "RESOLVED",
+        assigneeId: "tech-1",
+      });
+    });
+  });
+
+  it("hides manage form when incident is assigned to another technician", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-2",
+    });
+
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Guardar cambios" }),
+    ).not.toBeInTheDocument();
   });
 
   it("lets citizens upload attachments on their incidents", async () => {

@@ -1,7 +1,6 @@
 import type { IncidentStatus } from "../services/incidents";
 
-export const statusLabels: Record<IncidentStatus, string> = {
-  OPEN: "Abierta",
+export const statusLabels: Record<IncidentStatus, string> = {  OPEN: "Abierta",
   IN_PROGRESS: "En progreso",
   RESOLVED: "Resuelta",
   CLOSED: "Cerrada",
@@ -31,4 +30,14 @@ export function formatDate(iso: string): string {
 
 export function isOpenIncident(status: IncidentStatus): boolean {
   return status === "OPEN" || status === "IN_PROGRESS";
+}
+
+export function technicianStatusOptions(
+  assigneeId: string | null,
+  technicianId: string,
+  current: IncidentStatus,
+): IncidentStatus[] {
+  if (assigneeId !== technicianId) return [];
+  if (current === "RESOLVED" || current === "CLOSED") return [current];
+  return [current, "RESOLVED"];
 }

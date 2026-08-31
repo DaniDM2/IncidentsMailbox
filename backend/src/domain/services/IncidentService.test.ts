@@ -175,7 +175,7 @@ describe("IncidentService", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("updates status and assignee for technician", async () => {
+  it("lets technician self-assign an incident", async () => {
     const { service, incidents } = setup();
     const now = new Date();
     incidents.seed({
@@ -195,11 +195,142 @@ describe("IncidentService", () => {
     const updated = await service.update(
       { userId: "tech-1", role: "TECHNICIAN" },
       "i1",
-      { status: "IN_PROGRESS", assigneeId: "tech-1" },
+      { assigneeId: "tech-1" },
     );
 
-    expect(updated.status).toBe("IN_PROGRESS");
     expect(updated.assigneeId).toBe("tech-1");
+    expect(updated.status).toBe("IN_PROGRESS");
+  });
+
+  it("sets in progress when admin assigns a technician", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: "tech-1" },
+    );
+
+    expect(updated.assigneeId).toBe("tech-1");
+    expect(updated.status).toBe("IN_PROGRESS");
+  });
+
+  it("lets assigned technician mark incident as resolved", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "IN_PROGRESS",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await service.update(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      "i1",
+      { status: "RESOLVED" },
+    );
+
+    expect(updated.status).toBe("RESOLVED");
+  });
+
+  it("forbids technician from assigning incidents to others", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.update(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        "i1",
+        { assigneeId: "admin-1" },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("forbids technician from changing status unless assigned to them", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.update(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        "i1",
+        { status: "RESOLVED" },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("forbids technician from setting statuses other than resolved", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.update(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        "i1",
+        { status: "IN_PROGRESS" },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("prevents technician from reopening closed incidents", async () => {
@@ -337,7 +468,7 @@ describe("IncidentService", () => {
       address: "a",
       latitude: null,
       longitude: null,
-      status: "OPEN",
+      status: "IN_PROGRESS",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       createdAt: now,
@@ -379,12 +510,25 @@ describe("IncidentService", () => {
     expect(await notifications.listByUser("tech-1")).toHaveLength(0);
   });
 
-  it("lists assignees for technician and admin", async () => {
+  it("lists only the current technician as assignee", async () => {
     const { service } = setup();
 
     const assignees = await service.listAssignees({
       userId: "tech-1",
       role: "TECHNICIAN",
+    });
+
+    expect(assignees).toEqual([
+      expect.objectContaining({ id: "tech-1", role: "TECHNICIAN" }),
+    ]);
+  });
+
+  it("lists all technicians and admins for admin", async () => {
+    const { service } = setup();
+
+    const assignees = await service.listAssignees({
+      userId: "admin-1",
+      role: "ADMIN",
     });
 
     expect(assignees.map((u) => u.id).sort()).toEqual(["admin-1", "tech-1"]);

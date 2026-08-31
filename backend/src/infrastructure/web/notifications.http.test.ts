@@ -163,10 +163,8 @@ describe("notifications HTTP", () => {
       .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
 
     expect(res.status).toBe(200);
-    expect(res.body.map((u: { id: string }) => u.id).sort()).toEqual([
-      "admin-1",
-      "tech-1",
-      "tech-2",
+    expect(res.body).toEqual([
+      expect.objectContaining({ id: "tech-1", role: "TECHNICIAN" }),
     ]);
   });
 });

@@ -12,7 +12,7 @@ import {
   type PublicIncident,
 } from "../services/incidents";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
-import { formatDate, STATUSES, statusLabels } from "./incidentLabels";
+import { formatDate, STATUSES, statusLabels, technicianStatusOptions } from "./incidentLabels";
 import { validateAttachmentFile } from "./incidentAttachments";
 
 type IncidentDetailPageProps = {
@@ -24,6 +24,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const navigate = useNavigate();
   const canManage = user.role === "TECHNICIAN" || user.role === "ADMIN";
   const isAdmin = user.role === "ADMIN";
+  const isTechnician = user.role === "TECHNICIAN";
   const [incident, setIncident] = useState<PublicIncident | null>(null);
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
   const [status, setStatus] = useState<IncidentStatus>("OPEN");
@@ -162,6 +163,36 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
       (user.role === "CITIZEN" && incident.reporterId === user.id));
   const showAttachments =
     incident !== null && (canUpload || incident.attachments.length > 0);
+  const isAssignedToMe = incident?.assigneeId === user.id;
+  const isAssignedToOther =
+    isTechnician &&
+    incident?.assigneeId != null &&
+    incident.assigneeId !== user.id;
+  const canSelfAssign =
+    isTechnician && incident !== null && incident.assigneeId === null;
+  const statusOptions =
+    incident === null
+      ? []
+      : isAdmin
+        ? STATUSES
+        : technicianStatusOptions(incident.assigneeId, user.id, status);
+  const showManageForm =
+    incident !== null &&
+    (isAdmin || canSelfAssign || (isTechnician && isAssignedToMe));
+
+  function handleAssigneeChange(nextAssigneeId: string) {
+    setAssigneeId(nextAssigneeId);
+    if (nextAssigneeId === "" || incident?.status !== "OPEN") return;
+
+    const assignsTechnician = isTechnician
+      ? nextAssigneeId === user.id
+      : assignees.find((item) => item.id === nextAssigneeId)?.role ===
+        "TECHNICIAN";
+
+    if (assignsTechnician) {
+      setStatus("IN_PROGRESS");
+    }
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
@@ -276,43 +307,63 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
             </section>
           )}
 
-          {canManage && (
+          {showManageForm && (
             <section className="mb-8">
               <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
                 Gestionar
               </h2>
               <form onSubmit={handleUpdate} className="flex flex-col gap-3">
-                <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-                  Estado
-                  <select
-                    value={status}
-                    onChange={(e) =>
-                      setStatus(e.target.value as IncidentStatus)
-                    }
-                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
-                  >
-                    {STATUSES.map((item) => (
-                      <option key={item} value={item}>
-                        {statusLabels[item]}
+                {statusOptions.length > 0 && (
+                  <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
+                    Estado
+                    <select
+                      value={status}
+                      onChange={(e) =>
+                        setStatus(e.target.value as IncidentStatus)
+                      }
+                      disabled={statusOptions.length === 1}
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] disabled:opacity-60"
+                    >
+                      {statusOptions.map((item) => (
+                        <option key={item} value={item}>
+                          {statusLabels[item]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {isAdmin && (
+                  <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
+                    Técnico asignado
+                    <select
+                      value={assigneeId}
+                      onChange={(e) => handleAssigneeChange(e.target.value)}
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value="">Sin asignar</option>
+                      {assignees.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} ({item.email})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {canSelfAssign && (
+                  <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
+                    Asignarme la incidencia
+                    <select
+                      value={assigneeId}
+                      onChange={(e) => handleAssigneeChange(e.target.value)}
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value="">Sin asignar</option>
+                      <option value={user.id}>
+                        {user.name} ({user.email})
                       </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-                  Técnico asignado
-                  <select
-                    value={assigneeId}
-                    onChange={(e) => setAssigneeId(e.target.value)}
-                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
-                  >
-                    <option value="">Sin asignar</option>
-                    {assignees.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name} ({item.email})
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    </select>
+                  </label>
+                )}
                 <button
                   type="submit"
                   disabled={submitting}
