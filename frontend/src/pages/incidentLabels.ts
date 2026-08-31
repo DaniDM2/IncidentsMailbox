@@ -20,3 +20,7 @@ export function formatDate(iso: string): string {
     timeStyle: "short",
   });
 }
+
+export function isOpenIncident(status: IncidentStatus): boolean {
+  return status === "OPEN" || status === "IN_PROGRESS";
+}

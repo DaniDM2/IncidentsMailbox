@@ -5,6 +5,7 @@ import { HomePage } from "./HomePage";
 import type { AuthUser } from "../services/auth";
 
 const listNotifications = vi.fn();
+const listIncidents = vi.fn();
 
 vi.mock("../services/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/auth")>();
@@ -16,6 +17,10 @@ vi.mock("../services/auth", async (importOriginal) => {
 
 vi.mock("../services/notifications", () => ({
   listNotifications: (...args: unknown[]) => listNotifications(...args),
+}));
+
+vi.mock("../services/incidents", () => ({
+  listIncidents: (...args: unknown[]) => listIncidents(...args),
 }));
 
 function renderHome(user: AuthUser) {
@@ -30,6 +35,8 @@ describe("HomePage", () => {
   beforeEach(() => {
     listNotifications.mockReset();
     listNotifications.mockResolvedValue([]);
+    listIncidents.mockReset();
+    listIncidents.mockResolvedValue([]);
   });
 
   it("shows manage users link for admin", () => {
@@ -45,7 +52,38 @@ describe("HomePage", () => {
     ).toHaveAttribute("href", "/admin/users");
   });
 
-  it("shows incident links for citizen", () => {
+  it("shows open incidents and report link for citizen", async () => {
+    listIncidents.mockResolvedValue([
+      {
+        id: "i1",
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Calle Mayor 1",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        reporterId: "2",
+        assigneeId: null,
+        attachments: [],
+        createdAt: "2026-08-31T10:00:00.000Z",
+        updatedAt: "2026-08-31T10:00:00.000Z",
+      },
+      {
+        id: "i2",
+        title: "Incidencia cerrada",
+        description: "Ya resuelta",
+        address: "Calle Menor 2",
+        latitude: null,
+        longitude: null,
+        status: "CLOSED",
+        reporterId: "2",
+        assigneeId: null,
+        attachments: [],
+        createdAt: "2026-08-30T10:00:00.000Z",
+        updatedAt: "2026-08-31T11:00:00.000Z",
+      },
+    ]);
+
     renderHome({
       id: "2",
       email: "ciudadano@mailbox.local",
@@ -57,8 +95,17 @@ describe("HomePage", () => {
       screen.queryByRole("link", { name: /gestionar usuarios/i }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /mis incidencias/i }),
-    ).toHaveAttribute("href", "/incidents");
+      screen.queryByRole("link", { name: /mis incidencias/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /incidencias abiertas/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /farola rota/i }),
+    ).toHaveAttribute("href", "/incidents/i1");
+    expect(
+      screen.queryByRole("link", { name: /incidencia cerrada/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /reportar incidencia/i }),
     ).toHaveAttribute("href", "/incidents/new");
