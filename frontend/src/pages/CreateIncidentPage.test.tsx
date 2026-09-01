@@ -46,7 +46,7 @@ describe("CreateIncidentPage", () => {
       id: "a1",
       fileName: "photo.jpg",
       mimeType: "image/jpeg",
-      url: "/incidents/i1/attachments/a1",
+      url: "/api/incidents/i1/attachments/a1",
     });
   });
 

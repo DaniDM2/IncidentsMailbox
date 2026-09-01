@@ -71,7 +71,7 @@ describe("incidents HTTP", () => {
   }
 
   it("returns 401 without auth cookie", async () => {
-    const res = await request(app).get("/incidents");
+    const res = await request(app).get("/api/incidents");
     expect(res.status).toBe(401);
   });
 
@@ -79,7 +79,7 @@ describe("incidents HTTP", () => {
     const citizenCookie = cookieFor("citizen-1", "CITIZEN");
 
     const created = await request(app)
-      .post("/incidents")
+      .post("/api/incidents")
       .set("Cookie", citizenCookie)
       .send({
         title: "Farola rota",
@@ -95,7 +95,7 @@ describe("incidents HTTP", () => {
     });
 
     await request(app)
-      .post("/incidents")
+      .post("/api/incidents")
       .set("Cookie", cookieFor("admin-1", "ADMIN"))
       .send({
         title: "Admin issue",
@@ -105,7 +105,7 @@ describe("incidents HTTP", () => {
       });
 
     const list = await request(app)
-      .get("/incidents")
+      .get("/api/incidents")
       .set("Cookie", citizenCookie);
 
     expect(list.status).toBe(200);
@@ -145,7 +145,7 @@ describe("incidents HTTP", () => {
     });
 
     const res = await request(app)
-      .get("/incidents")
+      .get("/api/incidents")
       .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
 
     expect(res.status).toBe(200);
@@ -170,7 +170,7 @@ describe("incidents HTTP", () => {
     });
 
     const res = await request(app)
-      .get("/incidents/i1")
+      .get("/api/incidents/i1")
       .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
 
     expect(res.status).toBe(403);
@@ -196,7 +196,7 @@ describe("incidents HTTP", () => {
     const adminCookie = cookieFor("admin-1", "ADMIN");
 
     const updated = await request(app)
-      .patch("/incidents/i1")
+      .patch("/api/incidents/i1")
       .set("Cookie", adminCookie)
       .send({ status: "IN_PROGRESS", assigneeId: "tech-1" });
 
@@ -205,7 +205,7 @@ describe("incidents HTTP", () => {
     expect(updated.body.assigneeId).toBe("tech-1");
 
     const removed = await request(app)
-      .delete("/incidents/i1")
+      .delete("/api/incidents/i1")
       .set("Cookie", adminCookie);
 
     expect(removed.status).toBe(204);
@@ -232,7 +232,7 @@ describe("incidents HTTP", () => {
     const citizenCookie = cookieFor("citizen-1", "CITIZEN");
 
     const uploaded = await request(app)
-      .post("/incidents/i1/attachments")
+      .post("/api/incidents/i1/attachments")
       .set("Cookie", citizenCookie)
       .attach("file", Buffer.from("fake-image"), {
         filename: "photo.jpg",
@@ -243,7 +243,7 @@ describe("incidents HTTP", () => {
     const attachmentId = uploaded.body.id as string;
 
     const downloaded = await request(app)
-      .get(`/incidents/i1/attachments/${attachmentId}`)
+      .get(`/api/incidents/i1/attachments/${attachmentId}`)
       .set("Cookie", citizenCookie);
 
     expect(downloaded.status).toBe(200);
@@ -271,7 +271,7 @@ describe("incidents HTTP", () => {
     const adminCookie = cookieFor("admin-1", "ADMIN");
 
     await request(app)
-      .post("/incidents")
+      .post("/api/incidents")
       .set("Cookie", adminCookie)
       .send({
         title: "Farola",
@@ -282,7 +282,7 @@ describe("incidents HTTP", () => {
       });
 
     await request(app)
-      .post("/incidents")
+      .post("/api/incidents")
       .set("Cookie", adminCookie)
       .send({
         title: "Contenedor",
@@ -293,7 +293,7 @@ describe("incidents HTTP", () => {
       });
 
     const filtered = await request(app)
-      .get("/incidents")
+      .get("/api/incidents")
       .query({ categoryId: "cat-1" })
       .set("Cookie", adminCookie);
 
@@ -304,7 +304,7 @@ describe("incidents HTTP", () => {
 
   it("returns 400 when filtering by unknown category", async () => {
     const res = await request(app)
-      .get("/incidents")
+      .get("/api/incidents")
       .query({ categoryId: "missing" })
       .set("Cookie", cookieFor("admin-1", "ADMIN"));
 
@@ -344,7 +344,7 @@ describe("incidents HTTP", () => {
     });
 
     const updated = await request(app)
-      .patch("/incidents/i1")
+      .patch("/api/incidents/i1")
       .set("Cookie", cookieFor("admin-1", "ADMIN"))
       .send({ categoryId: "cat-2" });
 

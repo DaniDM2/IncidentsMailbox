@@ -1,4 +1,5 @@
 import type { Role } from "./auth";
+import { apiBase } from "./apiBase";
 
 export type IncidentStatus =
   | "OPEN"
@@ -34,9 +35,6 @@ export type AssigneeUser = {
   name: string;
   role: Role;
 };
-
-const apiBase = import.meta.env.VITE_API_URL ?? "";
-
 async function parseError(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as {
     error?: string;

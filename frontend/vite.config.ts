@@ -8,23 +8,7 @@ export default defineConfig({
     host: true,
     port: 5173,
     proxy: {
-      "/health": {
-        target: "http://localhost:3000",
-        changeOrigin: true,
-      },
-      "/auth": {
-        target: "http://localhost:3000",
-        changeOrigin: true,
-      },
-      "/admin": {
-        target: "http://localhost:3000",
-        changeOrigin: true,
-      },
-      "/incidents": {
-        target: "http://localhost:3000",
-        changeOrigin: true,
-      },
-      "/notifications": {
+      "/api": {
         target: "http://localhost:3000",
         changeOrigin: true,
       },

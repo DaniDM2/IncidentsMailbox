@@ -1,3 +1,5 @@
+import { apiBase } from "./apiBase";
+
 export type Role = "CITIZEN" | "TECHNICIAN" | "ADMIN";
 
 export type AuthUser = {
@@ -6,8 +8,6 @@ export type AuthUser = {
   name: string;
   role: Role;
 };
-
-const apiBase = import.meta.env.VITE_API_URL ?? "";
 
 async function parseJson<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;

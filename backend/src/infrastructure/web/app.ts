@@ -105,67 +105,69 @@ export function createApp(deps: AppDependencies = {}) {
   app.use(express.json());
   app.use(cookieParser());
 
-  app.get("/health", (req, res) => {
+  const api = express.Router();
+
+  api.get("/health", (req, res) => {
     void healthController.check(req, res);
   });
 
-  app.post("/auth/login", (req, res) => {
+  api.post("/auth/login", (req, res) => {
     void authController.login(req, res);
   });
 
-  app.post("/auth/logout", (req, res) => {
+  api.post("/auth/logout", (req, res) => {
     authController.logout(req, res);
   });
 
-  app.get("/auth/me", requireAuth, (req, res) => {
+  api.get("/auth/me", requireAuth, (req, res) => {
     void authController.me(req, res);
   });
 
-  app.get("/admin/users", requireAuth, requireAdmin, (req, res) => {
+  api.get("/admin/users", requireAuth, requireAdmin, (req, res) => {
     void userController.list(req, res);
   });
 
-  app.post("/admin/users", requireAuth, requireAdmin, (req, res) => {
+  api.post("/admin/users", requireAuth, requireAdmin, (req, res) => {
     void userController.create(req, res);
   });
 
-  app.patch("/admin/users/:id", requireAuth, requireAdmin, (req, res) => {
+  api.patch("/admin/users/:id", requireAuth, requireAdmin, (req, res) => {
     void userController.update(req, res);
   });
 
-  app.delete("/admin/users/:id", requireAuth, requireAdmin, (req, res) => {
+  api.delete("/admin/users/:id", requireAuth, requireAdmin, (req, res) => {
     void userController.remove(req, res);
   });
 
-  app.get("/categories", requireAuth, (req, res) => {
+  api.get("/categories", requireAuth, (req, res) => {
     void incidentCategoryController.list(req, res);
   });
 
-  app.post("/incidents", requireAuth, (req, res) => {
+  api.post("/incidents", requireAuth, (req, res) => {
     void incidentController.create(req, res);
   });
 
-  app.get("/incidents", requireAuth, (req, res) => {
+  api.get("/incidents", requireAuth, (req, res) => {
     void incidentController.list(req, res);
   });
 
-  app.get("/incidents/assignees", requireAuth, (req, res) => {
+  api.get("/incidents/assignees", requireAuth, (req, res) => {
     void incidentController.listAssignees(req, res);
   });
 
-  app.get("/incidents/:id", requireAuth, (req, res) => {
+  api.get("/incidents/:id", requireAuth, (req, res) => {
     void incidentController.getById(req, res);
   });
 
-  app.patch("/incidents/:id", requireAuth, (req, res) => {
+  api.patch("/incidents/:id", requireAuth, (req, res) => {
     void incidentController.update(req, res);
   });
 
-  app.delete("/incidents/:id", requireAuth, (req, res) => {
+  api.delete("/incidents/:id", requireAuth, (req, res) => {
     void incidentController.remove(req, res);
   });
 
-  app.post(
+  api.post(
     "/incidents/:id/attachments",
     requireAuth,
     upload.single("file"),
@@ -174,7 +176,7 @@ export function createApp(deps: AppDependencies = {}) {
     },
   );
 
-  app.get(
+  api.get(
     "/incidents/:id/attachments/:attachmentId",
     requireAuth,
     (req, res) => {
@@ -182,17 +184,19 @@ export function createApp(deps: AppDependencies = {}) {
     },
   );
 
-  app.get("/notifications", requireAuth, (req, res) => {
+  api.get("/notifications", requireAuth, (req, res) => {
     void notificationController.list(req, res);
   });
 
-  app.patch("/notifications/read-all", requireAuth, (req, res) => {
+  api.patch("/notifications/read-all", requireAuth, (req, res) => {
     void notificationController.markAllRead(req, res);
   });
 
-  app.patch("/notifications/:id/read", requireAuth, (req, res) => {
+  api.patch("/notifications/:id/read", requireAuth, (req, res) => {
     void notificationController.markRead(req, res);
   });
+
+  app.use("/api", api);
 
   return app;
 }

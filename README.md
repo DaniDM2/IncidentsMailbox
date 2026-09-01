@@ -27,7 +27,7 @@ docker compose up --build
 ```
 
 - Frontend: http://localhost:5173
-- Backend health: http://localhost:3000/health
+- Backend health: http://localhost:3000/api/health
 
 Tras cambiar código, hace falta **reconstruir** las imágenes (`docker compose up --build`). Reiniciar los contenedores en Docker Desktop solo vuelve a arrancar las imágenes ya construidas y **no** incorpora cambios del código.
 
@@ -61,17 +61,17 @@ npm install
 npm run dev
 ```
 
-Vite hace proxy de `/health` hacia `http://localhost:3000`.
+Vite hace proxy de `/api` hacia `http://localhost:3000`.
 
 ## Health check
 
-`GET /health` responde `{ status, database }`. Si PostgreSQL no responde, el status HTTP es `503`.
+`GET /api/health` responde `{ status, database }`. Si PostgreSQL no responde, el status HTTP es `503`.
 
 ## Auth
 
-- `POST /auth/login` — `{ email, password }` → cookie `mailbox_token` + usuario
-- `POST /auth/logout` — borra la cookie
-- `GET /auth/me` — sesión actual (requiere cookie)
+- `POST /api/auth/login` — `{ email, password }` → cookie `mailbox_token` + usuario
+- `POST /api/auth/logout` — borra la cookie
+- `GET /api/auth/me` — sesión actual (requiere cookie)
 
 Usuarios de ejemplo (tras `npx prisma db seed`):
 

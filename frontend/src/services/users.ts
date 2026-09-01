@@ -1,8 +1,7 @@
 import type { AuthUser, Role } from "./auth";
+import { apiBase } from "./apiBase";
 
 export type ManagedUser = AuthUser;
-
-const apiBase = import.meta.env.VITE_API_URL ?? "";
 
 async function parseError(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as {

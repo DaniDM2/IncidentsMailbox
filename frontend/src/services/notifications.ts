@@ -1,3 +1,5 @@
+import { apiBase } from "./apiBase";
+
 export type NotificationType = "INCIDENT_ASSIGNED";
 
 export type PublicNotification = {
@@ -8,8 +10,6 @@ export type PublicNotification = {
   readAt: string | null;
   createdAt: string;
 };
-
-const apiBase = import.meta.env.VITE_API_URL ?? "";
 
 async function parseError(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as {

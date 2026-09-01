@@ -45,20 +45,20 @@ describe("admin users HTTP", () => {
   }
 
   it("returns 401 without auth cookie", async () => {
-    const res = await request(app).get("/admin/users");
+    const res = await request(app).get("/api/admin/users");
     expect(res.status).toBe(401);
   });
 
   it("returns 403 for non-admin", async () => {
     const res = await request(app)
-      .get("/admin/users")
+      .get("/api/admin/users")
       .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
     expect(res.status).toBe(403);
   });
 
   it("lists users for admin", async () => {
     const res = await request(app)
-      .get("/admin/users")
+      .get("/api/admin/users")
       .set("Cookie", cookieFor("admin-1", "ADMIN"));
 
     expect(res.status).toBe(200);
@@ -83,7 +83,7 @@ describe("admin users HTTP", () => {
     const adminCookie = cookieFor("admin-1", "ADMIN");
 
     const created = await request(app)
-      .post("/admin/users")
+      .post("/api/admin/users")
       .set("Cookie", adminCookie)
       .send({
         email: "nuevo@mailbox.local",
@@ -101,7 +101,7 @@ describe("admin users HTTP", () => {
     const id = created.body.id as string;
 
     const updated = await request(app)
-      .patch(`/admin/users/${id}`)
+      .patch(`/api/admin/users/${id}`)
       .set("Cookie", adminCookie)
       .send({ name: "Nuevo Editado", role: "CITIZEN" });
 
@@ -113,7 +113,7 @@ describe("admin users HTTP", () => {
     });
 
     const removed = await request(app)
-      .delete(`/admin/users/${id}`)
+      .delete(`/api/admin/users/${id}`)
       .set("Cookie", adminCookie);
 
     expect(removed.status).toBe(204);
@@ -122,7 +122,7 @@ describe("admin users HTTP", () => {
 
   it("rejects deleting own account", async () => {
     const res = await request(app)
-      .delete("/admin/users/admin-1")
+      .delete("/api/admin/users/admin-1")
       .set("Cookie", cookieFor("admin-1", "ADMIN"));
 
     expect(res.status).toBe(400);

@@ -74,7 +74,7 @@ describe("notifications HTTP", () => {
   }
 
   it("returns 401 without auth cookie", async () => {
-    const res = await request(app).get("/notifications");
+    const res = await request(app).get("/api/notifications");
     expect(res.status).toBe(401);
   });
 
@@ -93,7 +93,7 @@ describe("notifications HTTP", () => {
     });
 
     const res = await request(app)
-      .get("/notifications")
+      .get("/api/notifications")
       .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
 
     expect(res.status).toBe(200);
@@ -110,7 +110,7 @@ describe("notifications HTTP", () => {
     });
 
     const res = await request(app)
-      .patch(`/notifications/${created.id}/read`)
+      .patch(`/api/notifications/${created.id}/read`)
       .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
 
     expect(res.status).toBe(200);
@@ -135,14 +135,14 @@ describe("notifications HTTP", () => {
     });
 
     const res = await request(app)
-      .patch("/incidents/i1")
+      .patch("/api/incidents/i1")
       .set("Cookie", cookieFor("admin-1", "ADMIN"))
       .send({ assigneeId: "tech-1" });
 
     expect(res.status).toBe(200);
 
     const list = await request(app)
-      .get("/notifications")
+      .get("/api/notifications")
       .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
 
     expect(list.status).toBe(200);
@@ -171,29 +171,29 @@ describe("notifications HTTP", () => {
     const techCookie = cookieFor("tech-1", "TECHNICIAN");
 
     await request(app)
-      .patch("/incidents/i1")
+      .patch("/api/incidents/i1")
       .set("Cookie", adminCookie)
       .send({ assigneeId: "tech-1" });
 
     const assigned = await request(app)
-      .get("/notifications")
+      .get("/api/notifications")
       .set("Cookie", techCookie);
     expect(assigned.body).toHaveLength(1);
 
     await request(app)
-      .patch("/incidents/i1")
+      .patch("/api/incidents/i1")
       .set("Cookie", adminCookie)
       .send({ assigneeId: null });
 
     const cleared = await request(app)
-      .get("/notifications")
+      .get("/api/notifications")
       .set("Cookie", techCookie);
     expect(cleared.body).toHaveLength(0);
   });
 
   it("forbids citizens from listing assignees", async () => {
     const res = await request(app)
-      .get("/incidents/assignees")
+      .get("/api/incidents/assignees")
       .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
 
     expect(res.status).toBe(403);
@@ -201,7 +201,7 @@ describe("notifications HTTP", () => {
 
   it("lets technicians list assignees", async () => {
     const res = await request(app)
-      .get("/incidents/assignees")
+      .get("/api/incidents/assignees")
       .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
 
     expect(res.status).toBe(200);

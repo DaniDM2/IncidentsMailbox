@@ -22,6 +22,6 @@ export function toPublicIncidentAttachment(
     id: attachment.id,
     fileName: attachment.fileName,
     mimeType: attachment.mimeType,
-    url: `/incidents/${attachment.incidentId}/attachments/${attachment.id}`,
+    url: `/api/incidents/${attachment.incidentId}/attachments/${attachment.id}`,
   };
 }

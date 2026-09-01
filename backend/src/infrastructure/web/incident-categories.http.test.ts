@@ -50,13 +50,13 @@ describe("incident categories HTTP", () => {
   }
 
   it("returns 401 without auth cookie", async () => {
-    const res = await request(app).get("/categories");
+    const res = await request(app).get("/api/categories");
     expect(res.status).toBe(401);
   });
 
   it("lists categories for authenticated users", async () => {
     const res = await request(app)
-      .get("/categories")
+      .get("/api/categories")
       .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
 
     expect(res.status).toBe(200);
