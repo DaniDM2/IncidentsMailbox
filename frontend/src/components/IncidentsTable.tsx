@@ -12,6 +12,7 @@ type IncidentsTableProps = {
   sortBy: IncidentSortField;
   sortDir: SortDirection;
   onSort: (field: IncidentSortField) => void;
+  linkState?: { from?: "home" };
 };
 
 const sortableColumns: Array<{
@@ -38,6 +39,7 @@ export function IncidentsTable({
   sortBy,
   sortDir,
   onSort,
+  linkState,
 }: IncidentsTableProps) {
   return (
     <div className="overflow-x-auto rounded-md border border-[var(--border)]">
@@ -70,6 +72,7 @@ export function IncidentsTable({
               <td className="px-4 py-3">
                 <Link
                   to={`/incidents/${incident.id}`}
+                  state={linkState}
                   className="font-semibold text-[var(--accent)] hover:underline"
                 >
                   {incident.title}

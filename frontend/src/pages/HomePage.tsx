@@ -1,11 +1,50 @@
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { IncidentsTable } from "../components/IncidentsTable";
 import { NotificationBell } from "../components/NotificationBell";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
-import { listIncidents, type PublicIncident } from "../services/incidents";
+import {
+  listIncidents,
+  type IncidentSortField,
+  type PublicIncident,
+  type SortDirection,
+} from "../services/incidents";
 import { formatDate, isOpenIncident, isAssignedToUser } from "./incidentLabels";
+
+function sortIncidents(
+  incidents: PublicIncident[],
+  sortBy: IncidentSortField,
+  sortDir: SortDirection,
+): PublicIncident[] {
+  return [...incidents].sort((a, b) => {
+    let comparison = 0;
+
+    switch (sortBy) {
+      case "title":
+        comparison = a.title.localeCompare(b.title);
+        break;
+      case "status":
+        comparison = a.status.localeCompare(b.status);
+        break;
+      case "createdAt":
+        comparison =
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        break;
+      case "category": {
+        const aName = a.categoryName ?? "";
+        const bName = b.categoryName ?? "";
+        if (!aName && bName) return 1;
+        if (aName && !bName) return -1;
+        comparison = aName.localeCompare(bName);
+        break;
+      }
+    }
+
+    return sortDir === "asc" ? comparison : -comparison;
+  });
+}
 
 type HomePageProps = {
   user: AuthUser;
@@ -23,6 +62,8 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
   const [openIncidents, setOpenIncidents] = useState<PublicIncident[]>([]);
   const [incidentsLoading, setIncidentsLoading] = useState(false);
   const [incidentsError, setIncidentsError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<IncidentSortField>("createdAt");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const isAdmin = user.role === "ADMIN";
   const isCitizen = user.role === "CITIZEN";
   const isTechnician = user.role === "TECHNICIAN";
@@ -72,6 +113,20 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
     };
   }, [showHomeIncidents, isCitizen, user.id]);
 
+  const sortedCitizenIncidents = useMemo(
+    () => sortIncidents(openIncidents, sortBy, sortDir),
+    [openIncidents, sortBy, sortDir],
+  );
+
+  function handleSort(field: IncidentSortField) {
+    if (sortBy === field) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortBy(field);
+    setSortDir("asc");
+  }
+
   async function handleLogout() {
     setLoggingOut(true);
     try {
@@ -83,7 +138,9 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
+    <main
+      className={`mx-auto flex min-h-screen flex-col px-6 py-16 ${isCitizen ? "max-w-5xl" : "max-w-2xl"}`}
+    >
       <header className="mb-10 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
@@ -125,6 +182,14 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
             <p className="text-[var(--muted)]">Cargando incidencias…</p>
           ) : openIncidents.length === 0 ? (
             <p className="text-[var(--muted)]">{homeIncidentsEmptyMessage}</p>
+          ) : isCitizen ? (
+            <IncidentsTable
+              incidents={sortedCitizenIncidents}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onSort={handleSort}
+              linkState={{ from: "home" }}
+            />
           ) : (
             <ul className="flex flex-col gap-2">
               {openIncidents.map((incident) => (
@@ -134,6 +199,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
                 >
                   <Link
                     to={`/incidents/${incident.id}`}
+                    state={{ from: "home" }}
                     className="-mx-2 block rounded-md px-2 py-1 transition hover:bg-[#f4f7fa]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">

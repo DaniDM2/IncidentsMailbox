@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { AuthUser } from "../services/auth";
 import {
   deleteIncident,
@@ -19,8 +19,13 @@ type IncidentDetailPageProps = {
   user: AuthUser;
 };
 
+type IncidentDetailLocationState = {
+  from?: "home";
+};
+
 export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const { id = "" } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const canManage = user.role === "TECHNICIAN" || user.role === "ADMIN";
   const isAdmin = user.role === "ADMIN";
@@ -137,9 +142,13 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     }
   }
 
-  const backPath = user.role === "CITIZEN" ? "/" : "/incidents";
+  const cameFromHome =
+    (location.state as IncidentDetailLocationState | null)?.from === "home";
+  const backPath = cameFromHome || user.role === "CITIZEN" ? "/" : "/incidents";
   const backLabel =
-    user.role === "CITIZEN" ? "← Volver al inicio" : "← Volver al listado";
+    cameFromHome || user.role === "CITIZEN"
+      ? "← Volver al inicio"
+      : "← Volver al listado";
 
   async function handleDelete() {
     if (!id || !incident) return;

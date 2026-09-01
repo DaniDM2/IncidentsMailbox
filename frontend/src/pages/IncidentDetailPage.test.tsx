@@ -56,9 +56,14 @@ const incident = {
   updatedAt: "2026-08-31T10:00:00.000Z",
 };
 
-function renderPage(user: typeof citizen | typeof technician) {
+function renderPage(
+  user: typeof citizen | typeof technician,
+  initialEntry: { pathname: string; state?: { from?: "home" } } = {
+    pathname: "/incidents/i1",
+  },
+) {
   return render(
-    <MemoryRouter initialEntries={["/incidents/i1"]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route
           path="/incidents/:id"
@@ -214,6 +219,27 @@ describe("IncidentDetailPage", () => {
     expect(
       screen.getByRole("link", { name: /volver al inicio/i }),
     ).toHaveAttribute("href", "/");
+  });
+
+  it("links back to home for technicians when opened from home", async () => {
+    renderPage(technician, {
+      pathname: "/incidents/i1",
+      state: { from: "home" },
+    });
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /volver al inicio/i }),
+    ).toHaveAttribute("href", "/");
+  });
+
+  it("links back to incidents list for technicians by default", async () => {
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /volver al listado/i }),
+    ).toHaveAttribute("href", "/incidents");
   });
 
   it("hides upload form for technicians", async () => {
