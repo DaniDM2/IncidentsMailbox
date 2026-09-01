@@ -1,7 +1,19 @@
 import type { Incident, IncidentStatus } from "../entities/Incident.js";
+import type { PaginatedResult, SortDirection } from "./Pagination.js";
+
+export type IncidentSortField = "title" | "status" | "createdAt" | "category";
+
+export type IncidentListItem = Incident & {
+  categoryName: string | null;
+};
 
 export type ListIncidentsOptions = {
   categoryId?: string;
+  page?: number;
+  pageSize?: number;
+  sortBy?: IncidentSortField;
+  sortDir?: SortDirection;
+  search?: string;
 };
 
 export type CreateIncidentInput = {
@@ -28,11 +40,11 @@ export type UpdateIncidentInput = {
 };
 
 export interface IncidentRepository {
-  list(options?: ListIncidentsOptions): Promise<Incident[]>;
+  list(options?: ListIncidentsOptions): Promise<PaginatedResult<IncidentListItem>>;
   listByReporter(
     reporterId: string,
     options?: ListIncidentsOptions,
-  ): Promise<Incident[]>;
+  ): Promise<PaginatedResult<IncidentListItem>>;
   findById(id: string): Promise<Incident | null>;
   create(input: CreateIncidentInput): Promise<Incident>;
   update(id: string, input: UpdateIncidentInput): Promise<Incident>;

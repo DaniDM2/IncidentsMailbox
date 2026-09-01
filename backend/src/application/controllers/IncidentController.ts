@@ -7,6 +7,7 @@ import {
   ValidationError,
 } from "../../domain/errors.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
+import type { ListIncidentsOptions } from "../../domain/repositories/IncidentRepository.js";
 import type { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
 type FileRequest = AuthenticatedRequest & {
@@ -83,19 +84,78 @@ export class IncidentController {
   }
 
   async list(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const categoryId =
-      typeof req.query?.categoryId === "string"
-        ? req.query.categoryId
-        : undefined;
-
     try {
-      const incidents = await this.incidents.list(actorFrom(req), {
-        categoryId,
-      });
+      const options = this.parseListOptions(req);
+      const incidents = await this.incidents.list(actorFrom(req), options);
       res.status(200).json(incidents);
     } catch (error) {
       this.handleError(error, res);
     }
+  }
+
+  private parseListOptions(req: AuthenticatedRequest): ListIncidentsOptions {
+    const categoryId =
+      typeof req.query?.categoryId === "string"
+        ? req.query.categoryId
+        : undefined;
+    const search =
+      typeof req.query?.search === "string" ? req.query.search : undefined;
+
+    const page = this.parsePositiveInt(req.query?.page, "page");
+    const pageSize = this.parsePositiveInt(req.query?.pageSize, "pageSize");
+    const sortBy = this.parseSortBy(req.query?.sortBy);
+    const sortDir = this.parseSortDir(req.query?.sortDir);
+
+    if (pageSize !== undefined && (pageSize < 1 || pageSize > 100)) {
+      throw new ValidationError("pageSize must be between 1 and 100");
+    }
+
+    return {
+      categoryId,
+      search,
+      ...(page !== undefined ? { page } : {}),
+      ...(pageSize !== undefined ? { pageSize } : {}),
+      ...(sortBy !== undefined ? { sortBy } : {}),
+      ...(sortDir !== undefined ? { sortDir } : {}),
+    };
+  }
+
+  private parsePositiveInt(value: unknown, field: string): number | undefined {
+    if (value === undefined) return undefined;
+    const raw = Array.isArray(value) ? value[0] : value;
+    if (typeof raw !== "string" || !/^\d+$/.test(raw)) {
+      throw new ValidationError(`Invalid ${field}`);
+    }
+    const parsed = Number.parseInt(raw, 10);
+    if (parsed < 1) {
+      throw new ValidationError(`Invalid ${field}`);
+    }
+    return parsed;
+  }
+
+  private parseSortBy(
+    value: unknown,
+  ): "title" | "status" | "createdAt" | "category" | undefined {
+    if (value === undefined) return undefined;
+    const raw = Array.isArray(value) ? value[0] : value;
+    if (
+      raw === "title" ||
+      raw === "status" ||
+      raw === "createdAt" ||
+      raw === "category"
+    ) {
+      return raw;
+    }
+    throw new ValidationError("Invalid sortBy");
+  }
+
+  private parseSortDir(value: unknown): "asc" | "desc" | undefined {
+    if (value === undefined) return undefined;
+    const raw = Array.isArray(value) ? value[0] : value;
+    if (raw === "asc" || raw === "desc") {
+      return raw;
+    }
+    throw new ValidationError("Invalid sortDir");
   }
 
   async listAssignees(req: AuthenticatedRequest, res: Response): Promise<void> {

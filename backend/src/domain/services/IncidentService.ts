@@ -18,8 +18,10 @@ import type { IncidentAttachmentRepository } from "../repositories/IncidentAttac
 import type { IncidentCategoryRepository } from "../repositories/IncidentCategoryRepository.js";
 import type {
   IncidentRepository,
+  IncidentListItem,
   ListIncidentsOptions,
 } from "../repositories/IncidentRepository.js";
+import type { PaginatedResult } from "../repositories/Pagination.js";
 import type { NotificationRepository } from "../repositories/NotificationRepository.js";
 import type { UserRepository } from "../repositories/UserRepository.js";
 import type { FileStorage } from "./FileStorage.js";
@@ -179,16 +181,20 @@ export class IncidentService {
   async list(
     actor: Actor,
     filters?: ListIncidentsOptions,
-  ): Promise<PublicIncident[]> {
+  ): Promise<PaginatedResult<PublicIncident>> {
     if (filters?.categoryId) {
       await this.assertCategoryFilter(filters.categoryId);
     }
 
-    const incidents =
+    const result =
       actor.role === "CITIZEN"
         ? await this.incidents.listByReporter(actor.userId, filters)
         : await this.incidents.list(filters);
-    return Promise.all(incidents.map((incident) => this.toPublic(incident.id)));
+
+    return {
+      ...result,
+      items: result.items.map((incident) => this.toPublicListItem(incident)),
+    };
   }
 
   async getById(actor: Actor, id: string): Promise<PublicIncident> {
@@ -361,12 +367,20 @@ export class IncidentService {
     };
   }
 
+  private toPublicListItem(incident: IncidentListItem): PublicIncident {
+    return toPublicIncident(incident, [], incident.categoryName);
+  }
+
   private async toPublic(id: string): Promise<PublicIncident> {
     const incident = await this.requireIncident(id);
     const rows = await this.attachments.listByIncident(id);
+    const categoryName = incident.categoryId
+      ? (await this.categories.findById(incident.categoryId))?.name ?? null
+      : null;
     return toPublicIncident(
       incident,
       rows.map(toPublicIncidentAttachment),
+      categoryName,
     );
   }
 

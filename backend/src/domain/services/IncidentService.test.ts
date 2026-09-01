@@ -120,8 +120,8 @@ describe("IncidentService", () => {
     });
 
     const list = await service.list({ userId: "citizen-1", role: "CITIZEN" });
-    expect(list).toHaveLength(1);
-    expect(list[0]?.id).toBe("i1");
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]?.id).toBe("i1");
   });
 
   it("lists all incidents for technicians", async () => {
@@ -157,7 +157,7 @@ describe("IncidentService", () => {
     });
 
     const list = await service.list({ userId: "tech-1", role: "TECHNICIAN" });
-    expect(list).toHaveLength(2);
+    expect(list.items).toHaveLength(2);
   });
 
   it("forbids citizens from viewing foreign incidents", async () => {
@@ -856,8 +856,8 @@ describe("IncidentService", () => {
       { categoryId: "cat-1" },
     );
 
-    expect(list).toHaveLength(1);
-    expect(list[0]?.id).toBe("i1");
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]?.id).toBe("i1");
   });
 
   it("rejects list filter with unknown category", async () => {

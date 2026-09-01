@@ -109,8 +109,8 @@ describe("incidents HTTP", () => {
       .set("Cookie", citizenCookie);
 
     expect(list.status).toBe(200);
-    expect(list.body).toHaveLength(1);
-    expect(list.body[0].title).toBe("Farola rota");
+    expect(list.body.items).toHaveLength(1);
+    expect(list.body.items[0].title).toBe("Farola rota");
   });
 
   it("lets technicians list all incidents", async () => {
@@ -149,7 +149,7 @@ describe("incidents HTTP", () => {
       .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(2);
+    expect(res.body.items).toHaveLength(2);
   });
 
   it("forbids citizens from viewing foreign incidents", async () => {
@@ -298,8 +298,8 @@ describe("incidents HTTP", () => {
       .set("Cookie", adminCookie);
 
     expect(filtered.status).toBe(200);
-    expect(filtered.body).toHaveLength(1);
-    expect(filtered.body[0].categoryId).toBe("cat-1");
+    expect(filtered.body.items).toHaveLength(1);
+    expect(filtered.body.items[0].categoryId).toBe("cat-1");
   });
 
   it("returns 400 when filtering by unknown category", async () => {
@@ -350,5 +350,157 @@ describe("incidents HTTP", () => {
 
     expect(updated.status).toBe(200);
     expect(updated.body.categoryId).toBe("cat-2");
+  });
+
+  it("returns paginated incidents with metadata", async () => {
+    const now = new Date();
+    for (let i = 1; i <= 12; i += 1) {
+      incidents.seed({
+        id: `i${i}`,
+        title: `Incident ${i}`,
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: new Date(now.getTime() + i * 1000),
+        updatedAt: now,
+      });
+    }
+
+    const page1 = await request(app)
+      .get("/api/incidents")
+      .query({ page: 1, pageSize: 10 })
+      .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
+
+    expect(page1.status).toBe(200);
+    expect(page1.body.total).toBe(12);
+    expect(page1.body.page).toBe(1);
+    expect(page1.body.pageSize).toBe(10);
+    expect(page1.body.items).toHaveLength(10);
+
+    const page2 = await request(app)
+      .get("/api/incidents")
+      .query({ page: 2, pageSize: 10 })
+      .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
+
+    expect(page2.body.items).toHaveLength(2);
+  });
+
+  it("searches incidents by title, description and address", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Farola rota",
+      description: "d",
+      address: "Plaza 1",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Otro",
+      description: "contenedor lleno",
+      address: "Calle 2",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const byTitle = await request(app)
+      .get("/api/incidents")
+      .query({ search: "farola" })
+      .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
+
+    expect(byTitle.status).toBe(200);
+    expect(byTitle.body.items).toHaveLength(1);
+    expect(byTitle.body.items[0].title).toBe("Farola rota");
+
+    const byDescription = await request(app)
+      .get("/api/incidents")
+      .query({ search: "contenedor" })
+      .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
+
+    expect(byDescription.body.items).toHaveLength(1);
+    expect(byDescription.body.items[0].id).toBe("i2");
+  });
+
+  it("sorts incidents by title", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Zebra",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Alpha",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const res = await request(app)
+      .get("/api/incidents")
+      .query({ sortBy: "title", sortDir: "asc", pageSize: 10 })
+      .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
+
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((item: { title: string }) => item.title)).toEqual([
+      "Alpha",
+      "Zebra",
+    ]);
+  });
+
+  it("returns 400 for invalid list query params", async () => {
+    const adminCookie = cookieFor("admin-1", "ADMIN");
+
+    const invalidPage = await request(app)
+      .get("/api/incidents")
+      .query({ page: 0 })
+      .set("Cookie", adminCookie);
+    expect(invalidPage.status).toBe(400);
+
+    const invalidPageSize = await request(app)
+      .get("/api/incidents")
+      .query({ pageSize: 101 })
+      .set("Cookie", adminCookie);
+    expect(invalidPageSize.status).toBe(400);
+
+    const invalidSortBy = await request(app)
+      .get("/api/incidents")
+      .query({ sortBy: "invalid" })
+      .set("Cookie", adminCookie);
+    expect(invalidSortBy.status).toBe(400);
   });
 });

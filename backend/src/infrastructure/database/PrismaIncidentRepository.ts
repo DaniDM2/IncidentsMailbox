@@ -4,10 +4,13 @@ import type {
 } from "../../domain/entities/Incident.js";
 import type {
   CreateIncidentInput,
+  IncidentListItem,
   IncidentRepository,
+  IncidentSortField,
   ListIncidentsOptions,
   UpdateIncidentInput,
 } from "../../domain/repositories/IncidentRepository.js";
+import type { PaginatedResult, SortDirection } from "../../domain/repositories/Pagination.js";
 import { prisma } from "./prisma.js";
 
 function mapIncident(
@@ -24,8 +27,9 @@ function mapIncident(
     assigneeId: string | null;
     createdAt: Date;
     updatedAt: Date;
+    category: { name: string } | null;
   },
-): Incident {
+): IncidentListItem {
   return {
     id: row.id,
     title: row.title,
@@ -39,37 +43,104 @@ function mapIncident(
     assigneeId: row.assigneeId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    categoryName: row.category?.name ?? null,
   };
 }
 
-function categoryFilter(options?: ListIncidentsOptions) {
-  if (!options?.categoryId) return {};
-  return { categoryId: options.categoryId };
+function buildWhere(
+  options?: ListIncidentsOptions,
+  reporterId?: string,
+) {
+  const where: {
+    reporterId?: string;
+    categoryId?: string;
+    OR?: Array<{
+      title?: { contains: string; mode: "insensitive" };
+      description?: { contains: string; mode: "insensitive" };
+      address?: { contains: string; mode: "insensitive" };
+    }>;
+  } = {};
+
+  if (reporterId) {
+    where.reporterId = reporterId;
+  }
+  if (options?.categoryId) {
+    where.categoryId = options.categoryId;
+  }
+  if (options?.search?.trim()) {
+    const term = options.search.trim();
+    where.OR = [
+      { title: { contains: term, mode: "insensitive" } },
+      { description: { contains: term, mode: "insensitive" } },
+      { address: { contains: term, mode: "insensitive" } },
+    ];
+  }
+
+  return where;
+}
+
+function buildOrderBy(
+  sortBy: IncidentSortField,
+  sortDir: SortDirection,
+) {
+  switch (sortBy) {
+    case "title":
+      return { title: sortDir };
+    case "status":
+      return { status: sortDir };
+    case "category":
+      return { category: { name: sortDir } };
+    case "createdAt":
+    default:
+      return { createdAt: sortDir };
+  }
 }
 
 export class PrismaIncidentRepository implements IncidentRepository {
-  async list(options?: ListIncidentsOptions): Promise<Incident[]> {
-    const rows = await prisma.incident.findMany({
-      where: categoryFilter(options),
-      orderBy: { createdAt: "desc" },
-    });
-    return rows.map(mapIncident);
+  async list(options?: ListIncidentsOptions): Promise<PaginatedResult<IncidentListItem>> {
+    return this.listInternal(options);
   }
 
   async listByReporter(
     reporterId: string,
     options?: ListIncidentsOptions,
-  ): Promise<Incident[]> {
-    const rows = await prisma.incident.findMany({
-      where: { reporterId, ...categoryFilter(options) },
-      orderBy: { createdAt: "desc" },
-    });
-    return rows.map(mapIncident);
+  ): Promise<PaginatedResult<IncidentListItem>> {
+    return this.listInternal(options, reporterId);
+  }
+
+  private async listInternal(
+    options?: ListIncidentsOptions,
+    reporterId?: string,
+  ): Promise<PaginatedResult<IncidentListItem>> {
+    const page = options?.page ?? 1;
+    const pageSize = options?.pageSize ?? 10;
+    const sortBy = options?.sortBy ?? "createdAt";
+    const sortDir = options?.sortDir ?? "desc";
+    const where = buildWhere(options, reporterId);
+    const orderBy = buildOrderBy(sortBy, sortDir);
+
+    const [rows, total] = await Promise.all([
+      prisma.incident.findMany({
+        where,
+        orderBy,
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { category: true },
+      }),
+      prisma.incident.count({ where }),
+    ]);
+
+    return {
+      items: rows.map(mapIncident),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   async findById(id: string): Promise<Incident | null> {
     const row = await prisma.incident.findUnique({ where: { id } });
-    return row ? mapIncident(row) : null;
+    return row ? mapIncident({ ...row, category: null }) : null;
   }
 
   async create(input: CreateIncidentInput): Promise<Incident> {
@@ -86,7 +157,7 @@ export class PrismaIncidentRepository implements IncidentRepository {
         assigneeId: input.assigneeId,
       },
     });
-    return mapIncident(row);
+    return mapIncident({ ...row, category: null });
   }
 
   async update(id: string, input: UpdateIncidentInput): Promise<Incident> {
@@ -111,7 +182,7 @@ export class PrismaIncidentRepository implements IncidentRepository {
           : {}),
       },
     });
-    return mapIncident(row);
+    return mapIncident({ ...row, category: null });
   }
 
   async delete(id: string): Promise<void> {

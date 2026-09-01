@@ -22,11 +22,32 @@ export type PublicIncident = {
   latitude: number | null;
   longitude: number | null;
   status: IncidentStatus;
+  categoryId: string | null;
+  categoryName: string | null;
   reporterId: string;
   assigneeId: string | null;
   attachments: PublicIncidentAttachment[];
   createdAt: string;
   updatedAt: string;
+};
+
+export type IncidentSortField = "title" | "status" | "createdAt" | "category";
+export type SortDirection = "asc" | "desc";
+
+export type ListIncidentsParams = {
+  page?: number;
+  pageSize?: number;
+  sortBy?: IncidentSortField;
+  sortDir?: SortDirection;
+  search?: string;
+  categoryId?: string;
+};
+
+export type PaginatedIncidents = {
+  items: PublicIncident[];
+  total: number;
+  page: number;
+  pageSize: number;
 };
 
 export type AssigneeUser = {
@@ -42,14 +63,27 @@ async function parseError(response: Response): Promise<string> {
   return body?.error ?? `Request failed (${response.status})`;
 }
 
-export async function listIncidents(): Promise<PublicIncident[]> {
-  const response = await fetch(`${apiBase}/incidents`, {
+export async function listIncidents(
+  params: ListIncidentsParams = {},
+): Promise<PaginatedIncidents> {
+  const query = new URLSearchParams();
+  if (params.page !== undefined) query.set("page", String(params.page));
+  if (params.pageSize !== undefined) {
+    query.set("pageSize", String(params.pageSize));
+  }
+  if (params.sortBy) query.set("sortBy", params.sortBy);
+  if (params.sortDir) query.set("sortDir", params.sortDir);
+  if (params.search) query.set("search", params.search);
+  if (params.categoryId) query.set("categoryId", params.categoryId);
+
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const response = await fetch(`${apiBase}/incidents${suffix}`, {
     credentials: "include",
   });
   if (!response.ok) {
     throw new Error(await parseError(response));
   }
-  return response.json() as Promise<PublicIncident[]>;
+  return response.json() as Promise<PaginatedIncidents>;
 }
 
 export async function getIncident(id: string): Promise<PublicIncident> {

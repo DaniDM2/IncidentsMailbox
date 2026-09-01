@@ -1,27 +1,58 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { IncidentsTable } from "../components/IncidentsTable";
+import { Pagination } from "../components/Pagination";
 import type { AuthUser } from "../services/auth";
-import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
-import { listIncidents, type PublicIncident } from "../services/incidents";
-import { formatDate } from "./incidentLabels";
+import {
+  listIncidents,
+  type IncidentSortField,
+  type PaginatedIncidents,
+  type SortDirection,
+} from "../services/incidents";
 
 type IncidentsPageProps = {
   user: AuthUser;
 };
 
+const DEFAULT_PAGE_SIZE = 10;
+
 export function IncidentsPage({ user }: IncidentsPageProps) {
-  const [incidents, setIncidents] = useState<PublicIncident[]>([]);
+  const [result, setResult] = useState<PaginatedIncidents | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState<IncidentSortField>("createdAt");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const canCreate = user.role === "CITIZEN" || user.role === "ADMIN";
 
   useEffect(() => {
-    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-    void listIncidents()
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    void listIncidents({
+      page,
+      pageSize: DEFAULT_PAGE_SIZE,
+      sortBy,
+      sortDir,
+      search: debouncedSearch || undefined,
+    })
       .then((data) => {
         if (!cancelled) {
-          setIncidents(data);
+          setResult(data);
           setLoading(false);
         }
       })
@@ -39,10 +70,26 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [page, sortBy, sortDir, debouncedSearch]);
+
+  function handleSort(field: IncidentSortField) {
+    setPage(1);
+    if (sortBy === field) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortBy(field);
+    setSortDir("asc");
+  }
+
+  const incidents = result?.items ?? [];
+  const total = result?.total ?? 0;
+  const emptyMessage = debouncedSearch
+    ? "Sin resultados."
+    : "No hay incidencias.";
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-16">
+    <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
         Vivir Miranda · Mailbox
       </p>
@@ -69,41 +116,46 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
         </div>
       )}
 
+      <div className="mb-6">
+        <label htmlFor="incident-search" className="sr-only">
+          Buscar por título, descripción o dirección
+        </label>
+        <input
+          id="incident-search"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar por título, descripción o dirección"
+          className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+        />
+      </div>
+
       {error && (
         <p className="mb-4 text-sm text-[var(--bad)]" role="alert">
           {error}
         </p>
       )}
 
-      <section>
+      <section className="flex flex-col gap-4">
         {loading ? (
           <p className="text-[var(--muted)]">Cargando incidencias…</p>
         ) : incidents.length === 0 ? (
-          <p className="text-[var(--muted)]">No hay incidencias.</p>
+          <p className="text-[var(--muted)]">{emptyMessage}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {incidents.map((incident) => (
-              <li
-                key={incident.id}
-                className="border-b border-[var(--border)] py-3"
-              >
-                <Link
-                  to={`/incidents/${incident.id}`}
-                  className="block rounded-md transition hover:bg-[#f4f7fa] px-2 py-1 -mx-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-[var(--ink)]">
-                      {incident.title}
-                    </p>
-                    <IncidentStatusBadge status={incident.status} />
-                  </div>
-                  <p className="mt-1 text-sm text-[var(--muted)]">
-                    {incident.address} · {formatDate(incident.createdAt)}
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <>
+            <IncidentsTable
+              incidents={incidents}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onSort={handleSort}
+            />
+            <Pagination
+              page={result?.page ?? page}
+              pageSize={result?.pageSize ?? DEFAULT_PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+            />
+          </>
         )}
       </section>
     </main>

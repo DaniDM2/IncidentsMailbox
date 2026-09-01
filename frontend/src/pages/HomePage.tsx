@@ -42,11 +42,11 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
     setIncidentsLoading(true);
     setIncidentsError(null);
 
-    void listIncidents()
+    void listIncidents({ pageSize: 100 })
       .then((data) => {
         if (!cancelled) {
           setOpenIncidents(
-            data.filter((incident) =>
+            data.items.filter((incident) =>
               isCitizen
                 ? isOpenIncident(incident.status)
                 : isAssignedToUser(incident, user.id) &&

@@ -36,7 +36,12 @@ describe("HomePage", () => {
     listNotifications.mockReset();
     listNotifications.mockResolvedValue([]);
     listIncidents.mockReset();
-    listIncidents.mockResolvedValue([]);
+    listIncidents.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 100,
+    });
   });
 
   it("shows manage users link for admin", () => {
@@ -53,7 +58,8 @@ describe("HomePage", () => {
   });
 
   it("shows open incidents and report link for citizen", async () => {
-    listIncidents.mockResolvedValue([
+    listIncidents.mockResolvedValue({
+      items: [
       {
         id: "i1",
         title: "Farola rota",
@@ -62,6 +68,8 @@ describe("HomePage", () => {
         latitude: null,
         longitude: null,
         status: "OPEN",
+        categoryId: null,
+        categoryName: null,
         reporterId: "2",
         assigneeId: null,
         attachments: [],
@@ -76,13 +84,19 @@ describe("HomePage", () => {
         latitude: null,
         longitude: null,
         status: "CLOSED",
+        categoryId: null,
+        categoryName: null,
         reporterId: "2",
         assigneeId: null,
         attachments: [],
         createdAt: "2026-08-30T10:00:00.000Z",
         updatedAt: "2026-08-31T11:00:00.000Z",
       },
-    ]);
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 100,
+    });
 
     renderHome({
       id: "2",
@@ -112,7 +126,8 @@ describe("HomePage", () => {
   });
 
   it("shows assigned active incidents for technician", async () => {
-    listIncidents.mockResolvedValue([
+    listIncidents.mockResolvedValue({
+      items: [
       {
         id: "i1",
         title: "Farola rota",
@@ -121,6 +136,8 @@ describe("HomePage", () => {
         latitude: null,
         longitude: null,
         status: "IN_PROGRESS",
+        categoryId: null,
+        categoryName: null,
         reporterId: "2",
         assigneeId: "tech-1",
         attachments: [],
@@ -135,6 +152,8 @@ describe("HomePage", () => {
         latitude: null,
         longitude: null,
         status: "OPEN",
+        categoryId: null,
+        categoryName: null,
         reporterId: "2",
         assigneeId: null,
         attachments: [],
@@ -149,13 +168,19 @@ describe("HomePage", () => {
         latitude: null,
         longitude: null,
         status: "RESOLVED",
+        categoryId: null,
+        categoryName: null,
         reporterId: "2",
         assigneeId: "tech-1",
         attachments: [],
         createdAt: "2026-08-29T10:00:00.000Z",
         updatedAt: "2026-08-31T12:00:00.000Z",
       },
-    ]);
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 100,
+    });
 
     renderHome({
       id: "tech-1",
