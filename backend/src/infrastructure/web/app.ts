@@ -4,6 +4,7 @@ import express from "express";
 import multer from "multer";
 import { AuthController } from "../../application/controllers/AuthController.js";
 import { HealthController } from "../../application/controllers/HealthController.js";
+import { IncidentCategoryController } from "../../application/controllers/IncidentCategoryController.js";
 import { IncidentController } from "../../application/controllers/IncidentController.js";
 import { NotificationController } from "../../application/controllers/NotificationController.js";
 import { UserController } from "../../application/controllers/UserController.js";
@@ -12,12 +13,14 @@ import {
   requireAdmin,
 } from "../../application/middleware/authMiddleware.js";
 import type { IncidentAttachmentRepository } from "../../domain/repositories/IncidentAttachmentRepository.js";
+import type { IncidentCategoryRepository } from "../../domain/repositories/IncidentCategoryRepository.js";
 import type { IncidentRepository } from "../../domain/repositories/IncidentRepository.js";
 import type { NotificationRepository } from "../../domain/repositories/NotificationRepository.js";
 import type { UserRepository } from "../../domain/repositories/UserRepository.js";
 import { AuthService } from "../../domain/services/AuthService.js";
 import type { FileStorage } from "../../domain/services/FileStorage.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
+import { IncidentCategoryService } from "../../domain/services/IncidentCategoryService.js";
 import { NotificationService } from "../../domain/services/NotificationService.js";
 import type { PasswordHasher } from "../../domain/services/PasswordHasher.js";
 import type { TokenService } from "../../domain/services/TokenService.js";
@@ -25,6 +28,7 @@ import { UserService } from "../../domain/services/UserService.js";
 import { BcryptPasswordHasher } from "../auth/password.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
 import { PrismaIncidentAttachmentRepository } from "../database/PrismaIncidentAttachmentRepository.js";
+import { PrismaIncidentCategoryRepository } from "../database/PrismaIncidentCategoryRepository.js";
 import { PrismaIncidentRepository } from "../database/PrismaIncidentRepository.js";
 import { PrismaNotificationRepository } from "../database/PrismaNotificationRepository.js";
 import { PrismaUserRepository } from "../database/PrismaUserRepository.js";
@@ -33,6 +37,7 @@ import { LocalFileStorage } from "../storage/LocalFileStorage.js";
 export type AppDependencies = {
   userRepository?: UserRepository;
   incidentRepository?: IncidentRepository;
+  incidentCategoryRepository?: IncidentCategoryRepository;
   incidentAttachmentRepository?: IncidentAttachmentRepository;
   notificationRepository?: NotificationRepository;
   fileStorage?: FileStorage;
@@ -46,6 +51,8 @@ export function createApp(deps: AppDependencies = {}) {
   const userRepository = deps.userRepository ?? new PrismaUserRepository();
   const incidentRepository =
     deps.incidentRepository ?? new PrismaIncidentRepository();
+  const incidentCategoryRepository =
+    deps.incidentCategoryRepository ?? new PrismaIncidentCategoryRepository();
   const incidentAttachmentRepository =
     deps.incidentAttachmentRepository ??
     new PrismaIncidentAttachmentRepository();
@@ -69,11 +76,18 @@ export function createApp(deps: AppDependencies = {}) {
     userRepository,
     fileStorage,
     notificationRepository,
+    incidentCategoryRepository,
+  );
+  const incidentCategoryService = new IncidentCategoryService(
+    incidentCategoryRepository,
   );
   const notificationService = new NotificationService(notificationRepository);
   const authController = new AuthController(authService);
   const userController = new UserController(userService);
   const incidentController = new IncidentController(incidentService);
+  const incidentCategoryController = new IncidentCategoryController(
+    incidentCategoryService,
+  );
   const notificationController = new NotificationController(notificationService);
   const requireAuth = createAuthMiddleware(tokenService);
   const healthController = new HealthController();
@@ -121,6 +135,10 @@ export function createApp(deps: AppDependencies = {}) {
 
   app.delete("/admin/users/:id", requireAuth, requireAdmin, (req, res) => {
     void userController.remove(req, res);
+  });
+
+  app.get("/categories", requireAuth, (req, res) => {
+    void incidentCategoryController.list(req, res);
   });
 
   app.post("/incidents", requireAuth, (req, res) => {

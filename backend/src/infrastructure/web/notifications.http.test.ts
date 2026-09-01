@@ -129,6 +129,7 @@ describe("notifications HTTP", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -161,6 +162,7 @@ describe("notifications HTTP", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });

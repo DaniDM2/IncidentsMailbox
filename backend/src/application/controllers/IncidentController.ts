@@ -62,6 +62,8 @@ export class IncidentController {
       typeof req.body?.reporterId === "string" ? req.body.reporterId : undefined;
     const assigneeId =
       typeof req.body?.assigneeId === "string" ? req.body.assigneeId : null;
+    const categoryId =
+      typeof req.body?.categoryId === "string" ? req.body.categoryId : undefined;
 
     try {
       const incident = await this.incidents.create(actorFrom(req), {
@@ -72,6 +74,7 @@ export class IncidentController {
         longitude,
         reporterId,
         assigneeId,
+        categoryId,
       });
       res.status(201).json(incident);
     } catch (error) {
@@ -80,8 +83,15 @@ export class IncidentController {
   }
 
   async list(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const categoryId =
+      typeof req.query?.categoryId === "string"
+        ? req.query.categoryId
+        : undefined;
+
     try {
-      const incidents = await this.incidents.list(actorFrom(req));
+      const incidents = await this.incidents.list(actorFrom(req), {
+        categoryId,
+      });
       res.status(200).json(incidents);
     } catch (error) {
       this.handleError(error, res);
@@ -126,6 +136,7 @@ export class IncidentController {
       latitude?: number | null;
       longitude?: number | null;
       status?: IncidentStatus;
+      categoryId?: string | null;
       assigneeId?: string | null;
     } = {};
 
@@ -143,6 +154,10 @@ export class IncidentController {
     if (req.body?.assigneeId === null) data.assigneeId = null;
     if (typeof req.body?.assigneeId === "string") {
       data.assigneeId = req.body.assigneeId;
+    }
+    if (req.body?.categoryId === null) data.categoryId = null;
+    if (typeof req.body?.categoryId === "string") {
+      data.categoryId = req.body.categoryId;
     }
     if (req.body?.status !== undefined) {
       const status = parseStatus(req.body.status);

@@ -14,6 +14,7 @@ export type Incident = {
   latitude: number | null;
   longitude: number | null;
   status: IncidentStatus;
+  categoryId: string | null;
   reporterId: string;
   assigneeId: string | null;
   createdAt: Date;
@@ -28,6 +29,7 @@ export type PublicIncident = {
   latitude: number | null;
   longitude: number | null;
   status: IncidentStatus;
+  categoryId: string | null;
   reporterId: string;
   assigneeId: string | null;
   attachments: PublicIncidentAttachment[];
@@ -47,6 +49,7 @@ export function toPublicIncident(
     latitude: incident.latitude,
     longitude: incident.longitude,
     status: incident.status,
+    categoryId: incident.categoryId,
     reporterId: incident.reporterId,
     assigneeId: incident.assigneeId,
     attachments,

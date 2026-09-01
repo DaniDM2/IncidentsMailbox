@@ -24,6 +24,15 @@ const users = [
   },
 ] as const;
 
+const categories = [
+  { id: "seed-cat-lighting", slug: "lighting", name: "Alumbrado público" },
+  { id: "seed-cat-waste", slug: "waste", name: "Residuos y limpieza" },
+  { id: "seed-cat-roads", slug: "roads", name: "Vías públicas" },
+  { id: "seed-cat-parks", slug: "parks", name: "Parques y jardines" },
+  { id: "seed-cat-water", slug: "water", name: "Agua y saneamiento" },
+  { id: "seed-cat-other", slug: "other", name: "Otros" },
+] as const;
+
 async function main() {
   const seededUsers: Record<string, string> = {};
 
@@ -46,8 +55,25 @@ async function main() {
     seededUsers[user.email] = row.id;
   }
 
+  const seededCategories: Record<string, string> = {};
+
+  for (const category of categories) {
+    const row = await prisma.incidentCategory.upsert({
+      where: { slug: category.slug },
+      update: { name: category.name },
+      create: {
+        id: category.id,
+        slug: category.slug,
+        name: category.name,
+      },
+    });
+    seededCategories[category.slug] = row.id;
+  }
+
   const citizenId = seededUsers["ciudadano@mailbox.local"];
   const technicianId = seededUsers["tecnico@mailbox.local"];
+  const lightingCategoryId = seededCategories["lighting"];
+  const wasteCategoryId = seededCategories["waste"];
 
   await prisma.incident.upsert({
     where: { id: "seed-incident-open" },
@@ -58,6 +84,7 @@ async function main() {
       latitude: 40.4168,
       longitude: -3.7038,
       status: IncidentStatus.OPEN,
+      categoryId: lightingCategoryId,
       reporterId: citizenId,
       assigneeId: null,
     },
@@ -69,6 +96,7 @@ async function main() {
       latitude: 40.4168,
       longitude: -3.7038,
       status: IncidentStatus.OPEN,
+      categoryId: lightingCategoryId,
       reporterId: citizenId,
       assigneeId: null,
     },
@@ -83,6 +111,7 @@ async function main() {
       latitude: null,
       longitude: null,
       status: IncidentStatus.IN_PROGRESS,
+      categoryId: wasteCategoryId,
       reporterId: citizenId,
       assigneeId: technicianId,
     },
@@ -94,6 +123,7 @@ async function main() {
       latitude: null,
       longitude: null,
       status: IncidentStatus.IN_PROGRESS,
+      categoryId: wasteCategoryId,
       reporterId: citizenId,
       assigneeId: technicianId,
     },

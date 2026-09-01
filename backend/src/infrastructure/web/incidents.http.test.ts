@@ -5,6 +5,7 @@ import { JwtTokenService } from "../auth/JwtTokenService.js";
 import { FakeFileStorage } from "../../test/FakeFileStorage.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
+import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
@@ -14,6 +15,7 @@ const JWT_SECRET = "test-secret-for-incidents";
 describe("incidents HTTP", () => {
   let users: InMemoryUserRepository;
   let incidents: InMemoryIncidentRepository;
+  let categories: InMemoryIncidentCategoryRepository;
   let attachments: InMemoryIncidentAttachmentRepository;
   let notifications: InMemoryNotificationRepository;
   let files: FakeFileStorage;
@@ -23,6 +25,7 @@ describe("incidents HTTP", () => {
   beforeEach(() => {
     users = new InMemoryUserRepository();
     incidents = new InMemoryIncidentRepository();
+    categories = new InMemoryIncidentCategoryRepository();
     attachments = new InMemoryIncidentAttachmentRepository();
     notifications = new InMemoryNotificationRepository();
     files = new FakeFileStorage();
@@ -53,6 +56,7 @@ describe("incidents HTTP", () => {
     app = createApp({
       userRepository: users,
       incidentRepository: incidents,
+      incidentCategoryRepository: categories,
       incidentAttachmentRepository: attachments,
       notificationRepository: notifications,
       fileStorage: files,
@@ -121,6 +125,7 @@ describe("incidents HTTP", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -134,6 +139,7 @@ describe("incidents HTTP", () => {
       status: "OPEN",
       reporterId: "admin-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -158,6 +164,7 @@ describe("incidents HTTP", () => {
       status: "OPEN",
       reporterId: "admin-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -181,6 +188,7 @@ describe("incidents HTTP", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -216,6 +224,7 @@ describe("incidents HTTP", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -240,5 +249,106 @@ describe("incidents HTTP", () => {
     expect(downloaded.status).toBe(200);
     expect(downloaded.headers["content-type"]).toMatch(/image\/jpeg/);
     expect(downloaded.body.toString()).toBe("fake-image");
+  });
+
+  it("creates incidents with category and filters list by categoryId", async () => {
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    categories.seed({
+      id: "cat-2",
+      slug: "waste",
+      name: "Residuos",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const adminCookie = cookieFor("admin-1", "ADMIN");
+
+    await request(app)
+      .post("/incidents")
+      .set("Cookie", adminCookie)
+      .send({
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
+        reporterId: "citizen-1",
+        categoryId: "cat-1",
+      });
+
+    await request(app)
+      .post("/incidents")
+      .set("Cookie", adminCookie)
+      .send({
+        title: "Contenedor",
+        description: "Lleno",
+        address: "Calle 2",
+        reporterId: "citizen-1",
+        categoryId: "cat-2",
+      });
+
+    const filtered = await request(app)
+      .get("/incidents")
+      .query({ categoryId: "cat-1" })
+      .set("Cookie", adminCookie);
+
+    expect(filtered.status).toBe(200);
+    expect(filtered.body).toHaveLength(1);
+    expect(filtered.body[0].categoryId).toBe("cat-1");
+  });
+
+  it("returns 400 when filtering by unknown category", async () => {
+    const res = await request(app)
+      .get("/incidents")
+      .query({ categoryId: "missing" })
+      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Invalid category");
+  });
+
+  it("updates incident category", async () => {
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    categories.seed({
+      id: "cat-2",
+      slug: "waste",
+      name: "Residuos",
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: "cat-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await request(app)
+      .patch("/incidents/i1")
+      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .send({ categoryId: "cat-2" });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.categoryId).toBe("cat-2");
   });
 });

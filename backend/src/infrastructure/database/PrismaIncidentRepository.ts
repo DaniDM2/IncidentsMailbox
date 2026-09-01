@@ -1,20 +1,31 @@
 import type {
-  Incident as PrismaIncident,
-  IncidentAttachment as PrismaAttachment,
-  IncidentStatus as PrismaIncidentStatus,
-} from "@prisma/client";
-import type {
   Incident,
   IncidentStatus,
 } from "../../domain/entities/Incident.js";
 import type {
   CreateIncidentInput,
   IncidentRepository,
+  ListIncidentsOptions,
   UpdateIncidentInput,
 } from "../../domain/repositories/IncidentRepository.js";
 import { prisma } from "./prisma.js";
 
-function mapIncident(row: PrismaIncident): Incident {
+function mapIncident(
+  row: {
+    id: string;
+    title: string;
+    description: string;
+    address: string;
+    latitude: number | null;
+    longitude: number | null;
+    status: string;
+    categoryId: string | null;
+    reporterId: string;
+    assigneeId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  },
+): Incident {
   return {
     id: row.id,
     title: row.title,
@@ -23,6 +34,7 @@ function mapIncident(row: PrismaIncident): Incident {
     latitude: row.latitude,
     longitude: row.longitude,
     status: row.status as IncidentStatus,
+    categoryId: row.categoryId,
     reporterId: row.reporterId,
     assigneeId: row.assigneeId,
     createdAt: row.createdAt,
@@ -30,17 +42,26 @@ function mapIncident(row: PrismaIncident): Incident {
   };
 }
 
+function categoryFilter(options?: ListIncidentsOptions) {
+  if (!options?.categoryId) return {};
+  return { categoryId: options.categoryId };
+}
+
 export class PrismaIncidentRepository implements IncidentRepository {
-  async list(): Promise<Incident[]> {
+  async list(options?: ListIncidentsOptions): Promise<Incident[]> {
     const rows = await prisma.incident.findMany({
+      where: categoryFilter(options),
       orderBy: { createdAt: "desc" },
     });
     return rows.map(mapIncident);
   }
 
-  async listByReporter(reporterId: string): Promise<Incident[]> {
+  async listByReporter(
+    reporterId: string,
+    options?: ListIncidentsOptions,
+  ): Promise<Incident[]> {
     const rows = await prisma.incident.findMany({
-      where: { reporterId },
+      where: { reporterId, ...categoryFilter(options) },
       orderBy: { createdAt: "desc" },
     });
     return rows.map(mapIncident);
@@ -59,7 +80,8 @@ export class PrismaIncidentRepository implements IncidentRepository {
         address: input.address,
         latitude: input.latitude,
         longitude: input.longitude,
-        status: input.status as PrismaIncidentStatus,
+        status: input.status,
+        categoryId: input.categoryId ?? null,
         reporterId: input.reporterId,
         assigneeId: input.assigneeId,
       },
@@ -80,8 +102,9 @@ export class PrismaIncidentRepository implements IncidentRepository {
         ...(input.longitude !== undefined
           ? { longitude: input.longitude }
           : {}),
-        ...(input.status !== undefined
-          ? { status: input.status as PrismaIncidentStatus }
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.categoryId !== undefined
+          ? { categoryId: input.categoryId }
           : {}),
         ...(input.assigneeId !== undefined
           ? { assigneeId: input.assigneeId }

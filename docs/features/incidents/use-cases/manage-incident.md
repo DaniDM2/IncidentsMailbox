@@ -1,7 +1,7 @@
 # Gestionar incidencia
 
 ## Goal
-Técnicos y admins actualizan estado, asignación y datos de una incidencia. Admins también pueden eliminarla. Ciudadanos solo consultan las suyas.
+Técnicos y admins actualizan estado, asignación, categoría y datos de una incidencia. Admins también pueden eliminarla. Ciudadanos solo consultan las suyas.
 
 ## Flow
 
@@ -11,17 +11,20 @@ sequenceDiagram
   participant IncidentController
   participant IncidentService
   participant IncidentRepository
+  participant IncidentCategoryRepository
   participant UserRepository
 
   Client->>IncidentController: PATCH /incidents/:id
   IncidentController->>IncidentService: update(actor, id, data)
   IncidentService->>IncidentRepository: findById(id)
+  opt categoryId present
+    IncidentService->>IncidentCategoryRepository: findById(categoryId)
+  end
   opt assigneeId
     IncidentService->>UserRepository: findById(assigneeId)
   end
   IncidentService->>IncidentRepository: update(id, patch)
   opt assigneeId changed
-    IncidentService->>UserRepository: findById(assigneeId)
     IncidentService->>NotificationRepository: create(...)
   end
   IncidentService-->>IncidentController: PublicIncident
@@ -31,11 +34,11 @@ sequenceDiagram
 ## Ports & adapters
 - **Driving:** `IncidentController`
 - **Domain:** `IncidentService`
-- **Driven:** `IncidentRepository`, `UserRepository`, `NotificationRepository`
+- **Driven:** `IncidentRepository`, `UserRepository`, `IncidentCategoryRepository`, `NotificationRepository`
 
 ## Errors
 - `403` ciudadano intenta editar; técnico intenta reabrir `CLOSED`
-- `404` incidencia o assignee inexistente
+- `404` incidencia, assignee o categoría inexistente
 - `400` validación de campos o status inválido
 
 ## Delete (admin)

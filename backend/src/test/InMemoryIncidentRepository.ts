@@ -2,6 +2,7 @@ import type { Incident, IncidentStatus } from "../domain/entities/Incident.js";
 import type {
   CreateIncidentInput,
   IncidentRepository,
+  ListIncidentsOptions,
   UpdateIncidentInput,
 } from "../domain/repositories/IncidentRepository.js";
 
@@ -13,15 +14,23 @@ export class InMemoryIncidentRepository implements IncidentRepository {
     this.incidents.set(incident.id, { ...incident });
   }
 
-  async list(): Promise<Incident[]> {
+  async list(options?: ListIncidentsOptions): Promise<Incident[]> {
     return [...this.incidents.values()]
+      .filter((incident) => this.matchesCategory(incident, options))
       .map((incident) => ({ ...incident }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
-  async listByReporter(reporterId: string): Promise<Incident[]> {
+  async listByReporter(
+    reporterId: string,
+    options?: ListIncidentsOptions,
+  ): Promise<Incident[]> {
     return [...this.incidents.values()]
-      .filter((incident) => incident.reporterId === reporterId)
+      .filter(
+        (incident) =>
+          incident.reporterId === reporterId &&
+          this.matchesCategory(incident, options),
+      )
       .map((incident) => ({ ...incident }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
@@ -42,6 +51,7 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       latitude: input.latitude,
       longitude: input.longitude,
       status: input.status,
+      categoryId: input.categoryId ?? null,
       reporterId: input.reporterId,
       assigneeId: input.assigneeId,
       createdAt: now,
@@ -66,6 +76,7 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
       ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
       ...(input.status !== undefined ? { status: input.status as IncidentStatus } : {}),
+      ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
       ...(input.assigneeId !== undefined ? { assigneeId: input.assigneeId } : {}),
       updatedAt: new Date(),
     };
@@ -75,5 +86,13 @@ export class InMemoryIncidentRepository implements IncidentRepository {
 
   async delete(id: string): Promise<void> {
     this.incidents.delete(id);
+  }
+
+  private matchesCategory(
+    incident: Incident,
+    options?: ListIncidentsOptions,
+  ): boolean {
+    if (!options?.categoryId) return true;
+    return incident.categoryId === options.categoryId;
   }
 }

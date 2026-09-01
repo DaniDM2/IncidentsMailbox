@@ -3,6 +3,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
 import { IncidentService } from "./IncidentService.js";
 import { FakeFileStorage } from "../../test/FakeFileStorage.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
+import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
@@ -10,6 +11,7 @@ import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
 function setup() {
   const users = new InMemoryUserRepository();
   const incidents = new InMemoryIncidentRepository();
+  const categories = new InMemoryIncidentCategoryRepository();
   const attachments = new InMemoryIncidentAttachmentRepository();
   const notifications = new InMemoryNotificationRepository();
   const files = new FakeFileStorage();
@@ -19,6 +21,7 @@ function setup() {
     users,
     files,
     notifications,
+    categories,
   );
 
   users.seed({
@@ -43,7 +46,7 @@ function setup() {
     passwordHash: "hash",
   });
 
-  return { service, incidents, users, attachments, files, notifications };
+  return { service, incidents, categories, users, attachments, files, notifications };
 }
 
 describe("IncidentService", () => {
@@ -97,6 +100,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -110,6 +114,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "admin-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -132,6 +137,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -145,6 +151,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "admin-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -166,6 +173,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "admin-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -188,6 +196,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -215,6 +224,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -242,6 +252,7 @@ describe("IncidentService", () => {
       status: "IN_PROGRESS",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -268,6 +279,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -294,6 +306,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -320,6 +333,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -346,6 +360,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -372,6 +387,7 @@ describe("IncidentService", () => {
       status: "CLOSED",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -398,6 +414,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -451,6 +468,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -479,6 +497,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -519,6 +538,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -571,6 +591,7 @@ describe("IncidentService", () => {
       status: "IN_PROGRESS",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -597,6 +618,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -655,6 +677,7 @@ describe("IncidentService", () => {
       status: "OPEN",
       reporterId: "citizen-1",
       assigneeId: null,
+      categoryId: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -665,5 +688,186 @@ describe("IncidentService", () => {
 
     await service.delete({ userId: "admin-1", role: "ADMIN" }, "i1");
     expect(await incidents.findById("i1")).toBeNull();
+  });
+
+  it("creates an incident with a valid category", async () => {
+    const { service, categories } = setup();
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const created = await service.create(
+      { userId: "citizen-1", role: "CITIZEN" },
+      {
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
+        categoryId: "cat-1",
+      },
+    );
+
+    expect(created.categoryId).toBe("cat-1");
+  });
+
+  it("rejects create with unknown category", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.create(
+        { userId: "citizen-1", role: "CITIZEN" },
+        {
+          title: "Farola",
+          description: "Apagada",
+          address: "Plaza 1",
+          categoryId: "missing",
+        },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("updates category on incident", async () => {
+    const { service, incidents, categories } = setup();
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    categories.seed({
+      id: "cat-2",
+      slug: "waste",
+      name: "Residuos",
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: "cat-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { categoryId: "cat-2" },
+    );
+
+    expect(updated.categoryId).toBe("cat-2");
+  });
+
+  it("clears category when updated with null", async () => {
+    const { service, incidents, categories } = setup();
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: "cat-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { categoryId: null },
+    );
+
+    expect(updated.categoryId).toBeNull();
+  });
+
+  it("filters incidents by category", async () => {
+    const { service, incidents, categories } = setup();
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    categories.seed({
+      id: "cat-2",
+      slug: "waste",
+      name: "Residuos",
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i1",
+      title: "Lighting",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: "cat-1",
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Waste",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: "cat-2",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const list = await service.list(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      { categoryId: "cat-1" },
+    );
+
+    expect(list).toHaveLength(1);
+    expect(list[0]?.id).toBe("i1");
+  });
+
+  it("rejects list filter with unknown category", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.list(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        { categoryId: "missing" },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });

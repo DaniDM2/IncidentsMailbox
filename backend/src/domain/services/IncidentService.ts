@@ -15,7 +15,11 @@ import {
 } from "../errors.js";
 import { toPublicUser, type PublicUser, type Role } from "../entities/User.js";
 import type { IncidentAttachmentRepository } from "../repositories/IncidentAttachmentRepository.js";
-import type { IncidentRepository } from "../repositories/IncidentRepository.js";
+import type { IncidentCategoryRepository } from "../repositories/IncidentCategoryRepository.js";
+import type {
+  IncidentRepository,
+  ListIncidentsOptions,
+} from "../repositories/IncidentRepository.js";
 import type { NotificationRepository } from "../repositories/NotificationRepository.js";
 import type { UserRepository } from "../repositories/UserRepository.js";
 import type { FileStorage } from "./FileStorage.js";
@@ -46,6 +50,7 @@ export type CreateIncidentData = {
   address: string;
   latitude?: number | null;
   longitude?: number | null;
+  categoryId?: string | null;
   reporterId?: string;
   assigneeId?: string | null;
 };
@@ -57,6 +62,7 @@ export type UpdateIncidentData = {
   latitude?: number | null;
   longitude?: number | null;
   status?: IncidentStatus;
+  categoryId?: string | null;
   assigneeId?: string | null;
 };
 
@@ -101,6 +107,7 @@ export class IncidentService {
     private readonly users: UserRepository,
     private readonly files: FileStorage,
     private readonly notifications: NotificationRepository,
+    private readonly categories: IncidentCategoryRepository,
   ) {}
 
   async create(actor: Actor, data: CreateIncidentData): Promise<PublicIncident> {
@@ -133,6 +140,8 @@ export class IncidentService {
       await this.assertValidAssignee(assigneeId);
     }
 
+    const categoryId = await this.resolveCategoryId(data.categoryId);
+
     const incident = await this.incidents.create({
       title,
       description,
@@ -140,6 +149,7 @@ export class IncidentService {
       latitude: coordinates.latitude,
       longitude: coordinates.longitude,
       status: "OPEN",
+      categoryId,
       reporterId,
       assigneeId,
     });
@@ -166,11 +176,18 @@ export class IncidentService {
     return users.map(toPublicUser);
   }
 
-  async list(actor: Actor): Promise<PublicIncident[]> {
+  async list(
+    actor: Actor,
+    filters?: ListIncidentsOptions,
+  ): Promise<PublicIncident[]> {
+    if (filters?.categoryId) {
+      await this.assertCategoryFilter(filters.categoryId);
+    }
+
     const incidents =
       actor.role === "CITIZEN"
-        ? await this.incidents.listByReporter(actor.userId)
-        : await this.incidents.list();
+        ? await this.incidents.listByReporter(actor.userId, filters)
+        : await this.incidents.list(filters);
     return Promise.all(incidents.map((incident) => this.toPublic(incident.id)));
   }
 
@@ -234,6 +251,13 @@ export class IncidentService {
         await this.assertValidAssignee(data.assigneeId);
       }
       patch.assigneeId = data.assigneeId;
+    }
+
+    if (data.categoryId !== undefined) {
+      if (data.categoryId !== null) {
+        await this.assertCategoryExists(data.categoryId);
+      }
+      patch.categoryId = data.categoryId;
     }
 
     if (
@@ -450,6 +474,30 @@ export class IncidentService {
     }
     if (assignee.role !== "TECHNICIAN" && assignee.role !== "ADMIN") {
       throw new ValidationError("Assignee must be a technician or admin");
+    }
+  }
+
+  private async resolveCategoryId(
+    categoryId: string | null | undefined,
+  ): Promise<string | null> {
+    if (categoryId === undefined || categoryId === null) {
+      return null;
+    }
+    await this.assertCategoryExists(categoryId);
+    return categoryId;
+  }
+
+  private async assertCategoryExists(categoryId: string): Promise<void> {
+    const category = await this.categories.findById(categoryId);
+    if (!category) {
+      throw new NotFoundError("Category not found");
+    }
+  }
+
+  private async assertCategoryFilter(categoryId: string): Promise<void> {
+    const category = await this.categories.findById(categoryId);
+    if (!category) {
+      throw new ValidationError("Invalid category");
     }
   }
 }
