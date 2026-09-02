@@ -7,6 +7,7 @@ import { IncidentDetailPage } from "./IncidentDetailPage";
 
 const getIncident = vi.fn();
 const listAssignees = vi.fn();
+const listCategories = vi.fn();
 const updateIncident = vi.fn();
 const uploadIncidentAttachment = vi.fn();
 const navigate = vi.fn();
@@ -18,6 +19,10 @@ vi.mock("../services/incidents", () => ({
   uploadIncidentAttachment: (...args: unknown[]) =>
     uploadIncidentAttachment(...args),
   deleteIncident: vi.fn(),
+}));
+
+vi.mock("../services/categories", () => ({
+  listCategories: (...args: unknown[]) => listCategories(...args),
 }));
 
 vi.mock("react-router-dom", async () => {
@@ -42,6 +47,13 @@ const citizen = {
   role: "CITIZEN" as const,
 };
 
+const admin = {
+  id: "admin-1",
+  email: "admin@mailbox.local",
+  name: "Admin",
+  role: "ADMIN" as const,
+};
+
 const incident = {
   id: "i1",
   title: "Farola rota",
@@ -50,6 +62,8 @@ const incident = {
   latitude: null,
   longitude: null,
   status: "OPEN" as const,
+  categoryId: "cat-1",
+  categoryName: "Alumbrado público",
   reporterId: "citizen-1",
   assigneeId: null,
   attachments: [],
@@ -58,7 +72,7 @@ const incident = {
 };
 
 function renderPage(
-  user: typeof citizen | typeof technician,
+  user: typeof citizen | typeof technician | typeof admin,
   initialEntry: { pathname: string; state?: { from?: "home" } } = {
     pathname: "/incidents/i1",
   },
@@ -81,6 +95,7 @@ describe("IncidentDetailPage", () => {
   beforeEach(() => {
     getIncident.mockReset();
     listAssignees.mockReset();
+    listCategories.mockReset();
     updateIncident.mockReset();
     uploadIncidentAttachment.mockReset();
     navigate.mockReset();
@@ -92,6 +107,10 @@ describe("IncidentDetailPage", () => {
         name: "Técnico",
         role: "TECHNICIAN",
       },
+    ]);
+    listCategories.mockResolvedValue([
+      { id: "cat-1", slug: "lighting", name: "Alumbrado público" },
+      { id: "cat-2", slug: "parks", name: "Parques y jardines" },
     ]);
     updateIncident.mockResolvedValue({
       ...incident,
@@ -255,5 +274,40 @@ describe("IncidentDetailPage", () => {
     expect(
       screen.queryByRole("button", { name: "Subir foto" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lets admins change incident category", async () => {
+    const user = userEvent.setup();
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+
+    const categorySelect = screen.getByLabelText("Categoría");
+    expect(categorySelect).toHaveValue("cat-1");
+
+    await user.selectOptions(categorySelect, "cat-2");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(updateIncident).toHaveBeenCalledWith("i1", {
+        status: "OPEN",
+        assigneeId: null,
+        categoryId: "cat-2",
+      });
+    });
+  });
+
+  it("hides category selector for technicians", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-1",
+      status: "IN_PROGRESS",
+    });
+
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Categoría")).not.toBeInTheDocument();
+    expect(listCategories).not.toHaveBeenCalled();
   });
 });

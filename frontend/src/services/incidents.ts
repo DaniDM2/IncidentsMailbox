@@ -134,6 +134,7 @@ export async function updateIncident(
     latitude?: number | null;
     longitude?: number | null;
     status?: IncidentStatus;
+    categoryId?: string | null;
     assigneeId?: string | null;
   },
 ): Promise<PublicIncident> {

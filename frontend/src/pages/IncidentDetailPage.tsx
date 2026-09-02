@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useToast } from "../components/Toast";
 import type { AuthUser } from "../services/auth";
+import { listCategories, type IncidentCategory } from "../services/categories";
 import {
   deleteIncident,
   getIncident,
@@ -33,8 +34,10 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const isTechnician = user.role === "TECHNICIAN";
   const [incident, setIncident] = useState<PublicIncident | null>(null);
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
+  const [categories, setCategories] = useState<IncidentCategory[]>([]);
   const [status, setStatus] = useState<IncidentStatus>("OPEN");
   const [assigneeId, setAssigneeId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -55,6 +58,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
           setIncident(data);
           setStatus(data.status);
           setAssigneeId(data.assigneeId ?? "");
+          setCategoryId(data.categoryId ?? "");
           setLoading(false);
         }
       })
@@ -92,6 +96,24 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     };
   }, [canManage]);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    void listCategories()
+      .then((data) => {
+        if (!cancelled) setCategories(data);
+      })
+      .catch(() => {
+        if (!cancelled) setCategories([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
+
   async function handleUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!id) return;
@@ -110,7 +132,11 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
         id,
         isSelfAssigning
           ? { assigneeId: user.id }
-          : { status, assigneeId: assigneeId || null },
+          : {
+              status,
+              assigneeId: assigneeId || null,
+              ...(isAdmin ? { categoryId: categoryId || null } : {}),
+            },
       );
       showSuccess("Incidencia actualizada correctamente");
       navigate(-1);
@@ -264,6 +290,12 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                 </div>
               )}
               <div>
+                <dt className="font-semibold text-[var(--ink)]">Categoría</dt>
+                <dd className="text-[var(--muted)]">
+                  {incident.categoryName ?? "Sin categoría"}
+                </dd>
+              </div>
+              <div>
                 <dt className="font-semibold text-[var(--ink)]">Creada</dt>
                 <dd className="text-[var(--muted)]">
                   {formatDate(incident.createdAt)}
@@ -344,6 +376,23 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                       {statusOptions.map((item) => (
                         <option key={item} value={item}>
                           {statusLabels[item]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {isAdmin && (
+                  <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
+                    Categoría
+                    <select
+                      value={categoryId}
+                      onChange={(e) => setCategoryId(e.target.value)}
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value="">Sin categoría</option>
+                      {categories.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
                         </option>
                       ))}
                     </select>
