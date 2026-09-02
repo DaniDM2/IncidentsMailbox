@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../components/Toast";
 import { IncidentDetailPage } from "./IncidentDetailPage";
 
 const getIncident = vi.fn();
@@ -64,12 +65,14 @@ function renderPage(
 ) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <Routes>
-        <Route
-          path="/incidents/:id"
-          element={<IncidentDetailPage user={user} />}
-        />
-      </Routes>
+      <ToastProvider>
+        <Routes>
+          <Route
+            path="/incidents/:id"
+            element={<IncidentDetailPage user={user} />}
+          />
+        </Routes>
+      </ToastProvider>
     </MemoryRouter>,
   );
 }
@@ -122,6 +125,9 @@ describe("IncidentDetailPage", () => {
         assigneeId: "tech-1",
       });
     });
+    expect(
+      screen.getByRole("status", { name: "Incidencia actualizada correctamente" }),
+    ).toBeInTheDocument();
     expect(navigate).toHaveBeenCalledWith(-1);
   });
 

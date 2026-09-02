@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../components/Toast";
 import { AdminUsersPage } from "./AdminUsersPage";
 
 const listUsers = vi.fn();
@@ -50,7 +51,9 @@ describe("AdminUsersPage", () => {
 
     render(
       <MemoryRouter>
-        <AdminUsersPage user={admin} />
+        <ToastProvider>
+          <AdminUsersPage user={admin} />
+        </ToastProvider>
       </MemoryRouter>,
     );
 
@@ -60,10 +63,10 @@ describe("AdminUsersPage", () => {
       ),
     ).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/^nombre$/i), "Nuevo");
-    await user.type(screen.getByLabelText(/^email$/i), "nuevo@mailbox.local");
-    await user.type(screen.getByLabelText(/^contraseña$/i), "nuevo123");
-    await user.selectOptions(screen.getByLabelText(/^rol$/i), "TECHNICIAN");
+    await user.type(screen.getByLabelText(/nombre/i), "Nuevo");
+    await user.type(screen.getByLabelText(/email/i), "nuevo@mailbox.local");
+    await user.type(screen.getByLabelText(/^contraseña/i), "nuevo123");
+    await user.selectOptions(screen.getByLabelText(/^rol/i), "TECHNICIAN");
     await user.click(screen.getByRole("button", { name: /crear usuario/i }));
 
     await waitFor(() => {
@@ -74,6 +77,12 @@ describe("AdminUsersPage", () => {
         role: "TECHNICIAN",
       });
     });
+
+    expect(
+      await screen.findByRole("status", {
+        name: "Usuario creado correctamente",
+      }),
+    ).toBeInTheDocument();
 
     expect(
       await screen.findByText((content) =>

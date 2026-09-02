@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { FormLabel } from "../components/FormLabel";
+import { useToast } from "../components/Toast";
 import type { AuthUser, Role } from "../services/auth";
 import {
   createUser,
@@ -43,6 +45,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const { showSuccess } = useToast();
 
   useEffect(() => {
     if (!isAdmin) {
@@ -118,6 +121,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
         setUsers((prev) =>
           prev.map((u) => (u.id === updated.id ? updated : u)),
         );
+        showSuccess("Usuario actualizado correctamente");
       } else {
         const created = await createUser({
           email: form.email,
@@ -128,6 +132,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
         setUsers((prev) =>
           [...prev, created].sort((a, b) => a.email.localeCompare(b.email)),
         );
+        showSuccess("Usuario creado correctamente");
       }
       startCreate();
     } catch (err) {
@@ -151,6 +156,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
       if (editingId === target.id) {
         startCreate();
       }
+      showSuccess("Usuario eliminado correctamente");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo eliminar");
     }
@@ -184,8 +190,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
           {editingId ? "Editar usuario" : "Nuevo usuario"}
         </h2>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-            Nombre
+          <FormLabel label="Nombre" required>
             <input
               name="name"
               required
@@ -193,9 +198,8 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-            Email
+          </FormLabel>
+          <FormLabel label="Email" required>
             <input
               type="email"
               name="email"
@@ -206,10 +210,15 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               }
               className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-            Contraseña
-            {editingId ? " (dejar vacío para no cambiar)" : ""}
+          </FormLabel>
+          <FormLabel
+            label={
+              editingId
+                ? "Contraseña (dejar vacío para no cambiar)"
+                : "Contraseña"
+            }
+            required={!editingId}
+          >
             <input
               type="password"
               name="password"
@@ -220,9 +229,8 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
               }
               className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-            Rol
+          </FormLabel>
+          <FormLabel label="Rol">
             <select
               name="role"
               value={form.role}
@@ -237,7 +245,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
                 </option>
               ))}
             </select>
-          </label>
+          </FormLabel>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="submit"

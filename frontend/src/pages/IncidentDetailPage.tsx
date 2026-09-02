@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useToast } from "../components/Toast";
 import type { AuthUser } from "../services/auth";
 import {
   deleteIncident,
@@ -38,6 +39,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { showSuccess } = useToast();
 
   useEffect(() => {
     if (!id) {
@@ -102,6 +104,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
         status,
         assigneeId: assigneeId || null,
       });
+      showSuccess("Incidencia actualizada correctamente");
       navigate(-1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo actualizar");
@@ -160,6 +163,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     setError(null);
     try {
       await deleteIncident(id);
+      showSuccess("Incidencia eliminada correctamente");
       navigate(backPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo eliminar");

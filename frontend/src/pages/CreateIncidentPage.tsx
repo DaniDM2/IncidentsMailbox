@@ -1,5 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import { FormLabel } from "../components/FormLabel";
+import { useToast } from "../components/Toast";
 import type { AuthUser } from "../services/auth";
 import {
   createIncident,
@@ -44,6 +46,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   const [photos, setPhotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { showSuccess } = useToast();
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -116,6 +119,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
         await uploadIncidentAttachment(created.id, file);
       }
 
+      showSuccess("Incidencia creada correctamente");
       navigate(user.role === "CITIZEN" ? "/" : "/incidents");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear");
@@ -157,17 +161,15 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
       )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-          Título
+        <FormLabel label="Título" required>
           <input
             required
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-          Descripción
+        </FormLabel>
+        <FormLabel label="Descripción" required>
           <textarea
             required
             rows={4}
@@ -177,9 +179,8 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             }
             className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-          Dirección
+        </FormLabel>
+        <FormLabel label="Dirección" required>
           <input
             required
             value={form.address}
@@ -188,10 +189,9 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             }
             className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
-        </label>
+        </FormLabel>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-            Latitud (opcional)
+          <FormLabel label="Latitud (opcional)">
             <input
               type="number"
               step="any"
@@ -201,9 +201,8 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
               }
               className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-            Longitud (opcional)
+          </FormLabel>
+          <FormLabel label="Longitud (opcional)">
             <input
               type="number"
               step="any"
@@ -213,7 +212,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
               }
               className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
             />
-          </label>
+          </FormLabel>
         </div>
 
         <div className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
@@ -240,8 +239,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
 
         {isAdmin && (
           <>
-            <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-              Reportador (opcional)
+            <FormLabel label="Reportador (opcional)">
               <select
                 value={form.reporterId}
                 onChange={(e) =>
@@ -256,9 +254,8 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
-              Técnico asignado (opcional)
+            </FormLabel>
+            <FormLabel label="Técnico asignado (opcional)">
               <select
                 value={form.assigneeId}
                 onChange={(e) =>
@@ -273,7 +270,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
                   </option>
                 ))}
               </select>
-            </label>
+            </FormLabel>
           </>
         )}
 

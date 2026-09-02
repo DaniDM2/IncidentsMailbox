@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../components/Toast";
 import { CreateIncidentPage } from "./CreateIncidentPage";
 
 const createIncident = vi.fn();
@@ -55,13 +56,15 @@ describe("CreateIncidentPage", () => {
 
     render(
       <MemoryRouter>
-        <CreateIncidentPage user={citizen} />
+        <ToastProvider>
+          <CreateIncidentPage user={citizen} />
+        </ToastProvider>
       </MemoryRouter>,
     );
 
-    await user.type(screen.getByLabelText("Título"), "Farola rota");
-    await user.type(screen.getByLabelText("Descripción"), "No enciende");
-    await user.type(screen.getByLabelText("Dirección"), "Plaza 1");
+    await user.type(screen.getByLabelText(/título/i), "Farola rota");
+    await user.type(screen.getByLabelText(/descripción/i), "No enciende");
+    await user.type(screen.getByLabelText(/dirección/i), "Plaza 1");
     await user.click(
       screen.getByRole("button", { name: "Crear incidencia" }),
     );
@@ -75,6 +78,9 @@ describe("CreateIncidentPage", () => {
         longitude: null,
       });
     });
+    expect(
+      screen.getByRole("status", { name: "Incidencia creada correctamente" }),
+    ).toBeInTheDocument();
     expect(navigate).toHaveBeenCalledWith("/");
   });
 
@@ -83,13 +89,15 @@ describe("CreateIncidentPage", () => {
 
     render(
       <MemoryRouter>
-        <CreateIncidentPage user={citizen} />
+        <ToastProvider>
+          <CreateIncidentPage user={citizen} />
+        </ToastProvider>
       </MemoryRouter>,
     );
 
-    await user.type(screen.getByLabelText("Título"), "Farola rota");
-    await user.type(screen.getByLabelText("Descripción"), "No enciende");
-    await user.type(screen.getByLabelText("Dirección"), "Plaza 1");
+    await user.type(screen.getByLabelText(/título/i), "Farola rota");
+    await user.type(screen.getByLabelText(/descripción/i), "No enciende");
+    await user.type(screen.getByLabelText(/dirección/i), "Plaza 1");
 
     const file = new File(["fake"], "photo.jpg", { type: "image/jpeg" });
     await user.upload(screen.getByLabelText("Fotos (opcional)"), file);
@@ -107,7 +115,9 @@ describe("CreateIncidentPage", () => {
   it("links back to home for citizens", () => {
     render(
       <MemoryRouter>
-        <CreateIncidentPage user={citizen} />
+        <ToastProvider>
+          <CreateIncidentPage user={citizen} />
+        </ToastProvider>
       </MemoryRouter>,
     );
 
