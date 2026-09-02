@@ -13,9 +13,10 @@ type IncidentsTableProps = {
   sortDir: SortDirection;
   onSort: (field: IncidentSortField) => void;
   linkState?: { from?: "home" };
+  showAssigneeColumn?: boolean;
 };
 
-const sortableColumns: Array<{
+const baseSortableColumns: Array<{
   field: IncidentSortField;
   label: string;
 }> = [
@@ -24,6 +25,8 @@ const sortableColumns: Array<{
   { field: "category", label: "Categoría" },
   { field: "createdAt", label: "Fecha creación" },
 ];
+
+const assigneeColumn = { field: "assignee" as const, label: "Técnico asignado" };
 
 function sortIndicator(
   field: IncidentSortField,
@@ -40,7 +43,12 @@ export function IncidentsTable({
   sortDir,
   onSort,
   linkState,
+  showAssigneeColumn = false,
 }: IncidentsTableProps) {
+  const sortableColumns = showAssigneeColumn
+    ? [...baseSortableColumns.slice(0, 3), assigneeColumn, ...baseSortableColumns.slice(3)]
+    : baseSortableColumns;
+
   return (
     <div className="overflow-x-auto rounded-md border border-[var(--border)]">
       <table className="min-w-full text-left text-sm">
@@ -84,6 +92,11 @@ export function IncidentsTable({
               <td className="px-4 py-3 text-[var(--muted)]">
                 {incident.categoryName ?? "—"}
               </td>
+              {showAssigneeColumn && (
+                <td className="px-4 py-3 text-[var(--muted)]">
+                  {incident.assigneeName ?? "—"}
+                </td>
+              )}
               <td className="px-4 py-3 text-[var(--muted)]">
                 {formatDate(incident.createdAt)}
               </td>

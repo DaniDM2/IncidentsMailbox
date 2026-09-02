@@ -26,12 +26,18 @@ export type PublicIncident = {
   categoryName: string | null;
   reporterId: string;
   assigneeId: string | null;
+  assigneeName: string | null;
   attachments: PublicIncidentAttachment[];
   createdAt: string;
   updatedAt: string;
 };
 
-export type IncidentSortField = "title" | "status" | "createdAt" | "category";
+export type IncidentSortField =
+  | "title"
+  | "status"
+  | "createdAt"
+  | "category"
+  | "assignee";
 export type SortDirection = "asc" | "desc";
 
 export type ListIncidentsParams = {
@@ -41,6 +47,7 @@ export type ListIncidentsParams = {
   sortDir?: SortDirection;
   search?: string;
   categoryId?: string;
+  assigneeId?: string;
 };
 
 export type PaginatedIncidents = {
@@ -75,6 +82,7 @@ export async function listIncidents(
   if (params.sortDir) query.set("sortDir", params.sortDir);
   if (params.search) query.set("search", params.search);
   if (params.categoryId) query.set("categoryId", params.categoryId);
+  if (params.assigneeId) query.set("assigneeId", params.assigneeId);
 
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
   const response = await fetch(`${apiBase}/incidents${suffix}`, {

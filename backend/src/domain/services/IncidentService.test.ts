@@ -925,4 +925,86 @@ describe("IncidentService", () => {
       ),
     ).rejects.toBeInstanceOf(ValidationError);
   });
+
+  it("returns assignee name in list items", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.registerAssigneeName("tech-1", "Técnico");
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const list = await service.list({ userId: "admin-1", role: "ADMIN" });
+
+    expect(list.items[0]?.assigneeName).toBe("Técnico");
+  });
+
+  it("filters incidents by assignee", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Unassigned",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Assigned",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const byAssignee = await service.list(
+      { userId: "admin-1", role: "ADMIN" },
+      { assigneeId: "tech-1" },
+    );
+    expect(byAssignee.items).toHaveLength(1);
+    expect(byAssignee.items[0]?.id).toBe("i2");
+
+    const unassigned = await service.list(
+      { userId: "admin-1", role: "ADMIN" },
+      { assigneeId: "unassigned" },
+    );
+    expect(unassigned.items).toHaveLength(1);
+    expect(unassigned.items[0]?.id).toBe("i1");
+  });
+
+  it("rejects list filter with unknown assignee", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.list(
+        { userId: "admin-1", role: "ADMIN" },
+        { assigneeId: "missing" },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
 });

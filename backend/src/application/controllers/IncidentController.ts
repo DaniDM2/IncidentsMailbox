@@ -98,6 +98,10 @@ export class IncidentController {
       typeof req.query?.categoryId === "string"
         ? req.query.categoryId
         : undefined;
+    const assigneeId =
+      typeof req.query?.assigneeId === "string"
+        ? req.query.assigneeId
+        : undefined;
     const search =
       typeof req.query?.search === "string" ? req.query.search : undefined;
 
@@ -112,6 +116,7 @@ export class IncidentController {
 
     return {
       categoryId,
+      assigneeId,
       search,
       ...(page !== undefined ? { page } : {}),
       ...(pageSize !== undefined ? { pageSize } : {}),
@@ -135,14 +140,15 @@ export class IncidentController {
 
   private parseSortBy(
     value: unknown,
-  ): "title" | "status" | "createdAt" | "category" | undefined {
+  ): "title" | "status" | "createdAt" | "category" | "assignee" | undefined {
     if (value === undefined) return undefined;
     const raw = Array.isArray(value) ? value[0] : value;
     if (
       raw === "title" ||
       raw === "status" ||
       raw === "createdAt" ||
-      raw === "category"
+      raw === "category" ||
+      raw === "assignee"
     ) {
       return raw;
     }

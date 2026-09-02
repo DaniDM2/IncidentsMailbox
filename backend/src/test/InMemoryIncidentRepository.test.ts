@@ -135,4 +135,47 @@ describe("InMemoryIncidentRepository list pagination", () => {
     expect(result.total).toBe(1);
     expect(result.items[0]?.id).toBe("i1");
   });
+
+  it("sorts by assignee name with nulls last", async () => {
+    const repo = new InMemoryIncidentRepository();
+    repo.registerAssigneeName("tech-b", "Bravo");
+    repo.registerAssigneeName("tech-a", "Alpha Tech");
+    seedIncident(
+      repo,
+      baseIncident({ id: "i1", title: "Unassigned", assigneeId: null }),
+    );
+    seedIncident(
+      repo,
+      baseIncident({ id: "i2", title: "B", assigneeId: "tech-b" }),
+    );
+    seedIncident(
+      repo,
+      baseIncident({ id: "i3", title: "A", assigneeId: "tech-a" }),
+    );
+
+    const result = await repo.list({
+      sortBy: "assignee",
+      sortDir: "asc",
+      pageSize: 10,
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(["i3", "i2", "i1"]);
+    expect(result.items[0]?.assigneeName).toBe("Alpha Tech");
+  });
+
+  it("filters by assignee id and unassigned", async () => {
+    const repo = new InMemoryIncidentRepository();
+    repo.registerAssigneeName("tech-1", "Técnico");
+    seedIncident(repo, baseIncident({ id: "i1", assigneeId: null }));
+    seedIncident(repo, baseIncident({ id: "i2", assigneeId: "tech-1" }));
+    seedIncident(repo, baseIncident({ id: "i3", assigneeId: "tech-2" }));
+
+    const byAssignee = await repo.list({ assigneeId: "tech-1" });
+    expect(byAssignee.total).toBe(1);
+    expect(byAssignee.items[0]?.id).toBe("i2");
+
+    const unassigned = await repo.list({ assigneeId: "unassigned" });
+    expect(unassigned.total).toBe(1);
+    expect(unassigned.items[0]?.id).toBe("i1");
+  });
 });

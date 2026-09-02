@@ -185,6 +185,9 @@ export class IncidentService {
     if (filters?.categoryId) {
       await this.assertCategoryFilter(filters.categoryId);
     }
+    if (filters?.assigneeId && filters.assigneeId !== "unassigned") {
+      await this.assertAssigneeFilter(filters.assigneeId);
+    }
 
     const result =
       actor.role === "CITIZEN"
@@ -415,7 +418,12 @@ export class IncidentService {
   }
 
   private toPublicListItem(incident: IncidentListItem): PublicIncident {
-    return toPublicIncident(incident, [], incident.categoryName);
+    return toPublicIncident(
+      incident,
+      [],
+      incident.categoryName,
+      incident.assigneeName,
+    );
   }
 
   private async toPublic(id: string): Promise<PublicIncident> {
@@ -424,10 +432,14 @@ export class IncidentService {
     const categoryName = incident.categoryId
       ? (await this.categories.findById(incident.categoryId))?.name ?? null
       : null;
+    const assigneeName = incident.assigneeId
+      ? (await this.users.findById(incident.assigneeId))?.name ?? null
+      : null;
     return toPublicIncident(
       incident,
       rows.map(toPublicIncidentAttachment),
       categoryName,
+      assigneeName,
     );
   }
 
@@ -559,6 +571,13 @@ export class IncidentService {
     const category = await this.categories.findById(categoryId);
     if (!category) {
       throw new ValidationError("Invalid category");
+    }
+  }
+
+  private async assertAssigneeFilter(assigneeId: string): Promise<void> {
+    const assignee = await this.users.findById(assigneeId);
+    if (!assignee) {
+      throw new ValidationError("Invalid assignee");
     }
   }
 }

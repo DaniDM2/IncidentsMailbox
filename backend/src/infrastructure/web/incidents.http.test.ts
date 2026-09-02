@@ -482,6 +482,85 @@ describe("incidents HTTP", () => {
     ]);
   });
 
+  it("sorts incidents by assignee and filters by assignee id", async () => {
+    const now = new Date();
+    incidents.registerAssigneeName("tech-1", "Alpha Tech");
+    incidents.registerAssigneeName("tech-2", "Bravo Tech");
+    incidents.seed({
+      id: "i1",
+      title: "Unassigned",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Bravo",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: "tech-2",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i3",
+      title: "Alpha",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const sorted = await request(app)
+      .get("/api/incidents")
+      .query({ sortBy: "assignee", sortDir: "asc", pageSize: 10 })
+      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+
+    expect(sorted.status).toBe(200);
+    expect(sorted.body.items.map((item: { id: string }) => item.id)).toEqual([
+      "i3",
+      "i2",
+      "i1",
+    ]);
+    expect(sorted.body.items[0].assigneeName).toBe("Alpha Tech");
+
+    const filtered = await request(app)
+      .get("/api/incidents")
+      .query({ assigneeId: "tech-1" })
+      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.items).toHaveLength(1);
+    expect(filtered.body.items[0].id).toBe("i3");
+
+    const unassigned = await request(app)
+      .get("/api/incidents")
+      .query({ assigneeId: "unassigned" })
+      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+
+    expect(unassigned.status).toBe(200);
+    expect(unassigned.body.items).toHaveLength(1);
+    expect(unassigned.body.items[0].id).toBe("i1");
+  });
+
   it("returns 400 for invalid list query params", async () => {
     const adminCookie = cookieFor("admin-1", "ADMIN");
 

@@ -1,14 +1,21 @@
 import type { Incident, IncidentStatus } from "../entities/Incident.js";
 import type { PaginatedResult, SortDirection } from "./Pagination.js";
 
-export type IncidentSortField = "title" | "status" | "createdAt" | "category";
+export type IncidentSortField =
+  | "title"
+  | "status"
+  | "createdAt"
+  | "category"
+  | "assignee";
 
 export type IncidentListItem = Incident & {
   categoryName: string | null;
+  assigneeName: string | null;
 };
 
 export type ListIncidentsOptions = {
   categoryId?: string;
+  assigneeId?: string;
   page?: number;
   pageSize?: number;
   sortBy?: IncidentSortField;

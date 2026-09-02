@@ -17,6 +17,7 @@ const DEFAULT_SORT_DIR: SortDirection = "desc";
 export class InMemoryIncidentRepository implements IncidentRepository {
   private incidents = new Map<string, Incident>();
   private categoryNames = new Map<string, string>();
+  private assigneeNames = new Map<string, string>();
   private seq = 0;
 
   seed(incident: Incident): void {
@@ -25,6 +26,10 @@ export class InMemoryIncidentRepository implements IncidentRepository {
 
   registerCategoryName(categoryId: string, name: string): void {
     this.categoryNames.set(categoryId, name);
+  }
+
+  registerAssigneeName(assigneeId: string, name: string): void {
+    this.assigneeNames.set(assigneeId, name);
   }
 
   async list(options?: ListIncidentsOptions): Promise<PaginatedResult<IncidentListItem>> {
@@ -110,6 +115,7 @@ export class InMemoryIncidentRepository implements IncidentRepository {
 
     const filtered = incidents
       .filter((incident) => this.matchesCategory(incident, options))
+      .filter((incident) => this.matchesAssignee(incident, options))
       .filter((incident) => this.matchesSearch(incident, options?.search));
 
     const sorted = [...filtered].sort((a, b) =>
@@ -135,6 +141,9 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       categoryName: incident.categoryId
         ? (this.categoryNames.get(incident.categoryId) ?? null)
         : null,
+      assigneeName: incident.assigneeId
+        ? (this.assigneeNames.get(incident.assigneeId) ?? null)
+        : null,
     };
   }
 
@@ -144,6 +153,17 @@ export class InMemoryIncidentRepository implements IncidentRepository {
   ): boolean {
     if (!options?.categoryId) return true;
     return incident.categoryId === options.categoryId;
+  }
+
+  private matchesAssignee(
+    incident: Incident,
+    options?: ListIncidentsOptions,
+  ): boolean {
+    if (!options?.assigneeId) return true;
+    if (options.assigneeId === "unassigned") {
+      return incident.assigneeId === null;
+    }
+    return incident.assigneeId === options.assigneeId;
   }
 
   private matchesSearch(incident: Incident, search?: string): boolean {
@@ -180,6 +200,18 @@ export class InMemoryIncidentRepository implements IncidentRepository {
           : "";
         const bName = b.categoryId
           ? (this.categoryNames.get(b.categoryId) ?? "")
+          : "";
+        if (!aName && bName) return 1;
+        if (aName && !bName) return -1;
+        comparison = aName.localeCompare(bName);
+        break;
+      }
+      case "assignee": {
+        const aName = a.assigneeId
+          ? (this.assigneeNames.get(a.assigneeId) ?? "")
+          : "";
+        const bName = b.assigneeId
+          ? (this.assigneeNames.get(b.assigneeId) ?? "")
           : "";
         if (!aName && bName) return 1;
         if (aName && !bName) return -1;

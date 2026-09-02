@@ -4,7 +4,9 @@ import { IncidentsTable } from "../components/IncidentsTable";
 import { Pagination } from "../components/Pagination";
 import type { AuthUser } from "../services/auth";
 import {
+  listAssignees,
   listIncidents,
+  type AssigneeUser,
   type IncidentSortField,
   type PaginatedIncidents,
   type SortDirection,
@@ -25,7 +27,10 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
   const canCreate = user.role === "CITIZEN" || user.role === "ADMIN";
+  const isAdmin = user.role === "ADMIN";
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -36,7 +41,25 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, assigneeFilter]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    void listAssignees()
+      .then((data) => {
+        if (!cancelled) setAssignees(data);
+      })
+      .catch(() => {
+        if (!cancelled) setAssignees([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +72,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
       sortBy,
       sortDir,
       search: debouncedSearch || undefined,
+      assigneeId: assigneeFilter || undefined,
     })
       .then((data) => {
         if (!cancelled) {
@@ -70,7 +94,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [page, sortBy, sortDir, debouncedSearch]);
+  }, [page, sortBy, sortDir, debouncedSearch, assigneeFilter]);
 
   function handleSort(field: IncidentSortField) {
     setPage(1);
@@ -116,18 +140,41 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
         </div>
       )}
 
-      <div className="mb-6">
-        <label htmlFor="incident-search" className="sr-only">
-          Buscar por título, descripción o dirección
-        </label>
-        <input
-          id="incident-search"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar por título, descripción o dirección"
-          className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
-        />
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="incident-search" className="sr-only">
+            Buscar por título, descripción o dirección
+          </label>
+          <input
+            id="incident-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar por título, descripción o dirección"
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+          />
+        </div>
+        {isAdmin && (
+          <div className="w-full sm:w-64">
+            <label htmlFor="incident-assignee-filter" className="sr-only">
+              Filtrar por técnico asignado
+            </label>
+            <select
+              id="incident-assignee-filter"
+              value={assigneeFilter}
+              onChange={(event) => setAssigneeFilter(event.target.value)}
+              className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+            >
+              <option value="">Todos los técnicos</option>
+              <option value="unassigned">Sin asignar</option>
+              {assignees.map((assignee) => (
+                <option key={assignee.id} value={assignee.id}>
+                  {assignee.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -148,6 +195,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
               sortBy={sortBy}
               sortDir={sortDir}
               onSort={handleSort}
+              showAssigneeColumn={isAdmin}
             />
             <Pagination
               page={result?.page ?? page}

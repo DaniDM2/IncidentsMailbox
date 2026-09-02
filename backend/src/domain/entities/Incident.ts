@@ -33,6 +33,7 @@ export type PublicIncident = {
   categoryName: string | null;
   reporterId: string;
   assigneeId: string | null;
+  assigneeName: string | null;
   attachments: PublicIncidentAttachment[];
   createdAt: string;
   updatedAt: string;
@@ -42,6 +43,7 @@ export function toPublicIncident(
   incident: Incident,
   attachments: PublicIncidentAttachment[],
   categoryName: string | null = null,
+  assigneeName: string | null = null,
 ): PublicIncident {
   return {
     id: incident.id,
@@ -55,6 +57,7 @@ export function toPublicIncident(
     categoryName,
     reporterId: incident.reporterId,
     assigneeId: incident.assigneeId,
+    assigneeName,
     attachments,
     createdAt: incident.createdAt.toISOString(),
     updatedAt: incident.updatedAt.toISOString(),

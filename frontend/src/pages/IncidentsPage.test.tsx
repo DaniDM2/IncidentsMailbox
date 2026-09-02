@@ -5,9 +5,11 @@ import { IncidentsPage } from "./IncidentsPage";
 import type { PaginatedIncidents } from "../services/incidents";
 
 const listIncidents = vi.fn();
+const listAssignees = vi.fn();
 
 vi.mock("../services/incidents", () => ({
   listIncidents: (...args: unknown[]) => listIncidents(...args),
+  listAssignees: (...args: unknown[]) => listAssignees(...args),
 }));
 
 const citizen = {
@@ -22,6 +24,13 @@ const technician = {
   email: "tecnico@mailbox.local",
   name: "Técnico",
   role: "TECHNICIAN" as const,
+};
+
+const admin = {
+  id: "admin-1",
+  email: "admin@mailbox.local",
+  name: "Admin",
+  role: "ADMIN" as const,
 };
 
 function emptyPaginated(): PaginatedIncidents {
@@ -44,7 +53,16 @@ function paginatedWithItems(
 describe("IncidentsPage", () => {
   beforeEach(() => {
     listIncidents.mockReset();
+    listAssignees.mockReset();
     listIncidents.mockResolvedValue(emptyPaginated());
+    listAssignees.mockResolvedValue([
+      {
+        id: "tech-1",
+        email: "tecnico@mailbox.local",
+        name: "Técnico",
+        role: "TECHNICIAN",
+      },
+    ]);
   });
 
   afterEach(() => {
@@ -91,6 +109,7 @@ describe("IncidentsPage", () => {
           categoryName: "Alumbrado",
           reporterId: "citizen-1",
           assigneeId: null,
+          assigneeName: null,
           attachments: [],
           createdAt: "2026-08-31T10:00:00.000Z",
           updatedAt: "2026-08-31T10:00:00.000Z",
@@ -149,6 +168,7 @@ describe("IncidentsPage", () => {
           categoryName: null,
           reporterId: "citizen-1",
           assigneeId: null,
+          assigneeName: null,
           attachments: [],
           createdAt: "2026-08-31T10:00:00.000Z",
           updatedAt: "2026-08-31T10:00:00.000Z",
@@ -189,6 +209,7 @@ describe("IncidentsPage", () => {
             categoryName: null,
             reporterId: "citizen-1",
             assigneeId: null,
+            assigneeName: null,
             attachments: [],
             createdAt: "2026-08-31T10:00:00.000Z",
             updatedAt: "2026-08-31T10:00:00.000Z",
@@ -211,6 +232,83 @@ describe("IncidentsPage", () => {
     await waitFor(() => {
       expect(listIncidents).toHaveBeenCalledWith(
         expect.objectContaining({ page: 2 }),
+      );
+    });
+  });
+
+  it("shows assignee column and filter for admin", async () => {
+    listIncidents.mockResolvedValue(
+      paginatedWithItems([
+        {
+          id: "i1",
+          title: "Farola rota",
+          description: "No enciende",
+          address: "Plaza 1",
+          latitude: null,
+          longitude: null,
+          status: "OPEN",
+          categoryId: null,
+          categoryName: null,
+          reporterId: "citizen-1",
+          assigneeId: "tech-1",
+          assigneeName: "Técnico",
+          attachments: [],
+          createdAt: "2026-08-31T10:00:00.000Z",
+          updatedAt: "2026-08-31T10:00:00.000Z",
+        },
+      ]),
+    );
+
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={admin} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("columnheader", { name: "Técnico asignado" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Técnico" })).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Filtrar por técnico asignado"),
+    ).toBeInTheDocument();
+    expect(listAssignees).toHaveBeenCalled();
+  });
+
+  it("hides assignee column and filter for technicians", async () => {
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={technician} />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("No hay incidencias.");
+
+    expect(
+      screen.queryByRole("columnheader", { name: "Técnico asignado" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Filtrar por técnico asignado"),
+    ).not.toBeInTheDocument();
+    expect(listAssignees).not.toHaveBeenCalled();
+  });
+
+  it("filters incidents by assignee for admin", async () => {
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={admin} />
+      </MemoryRouter>,
+    );
+
+    await screen.findByLabelText("Filtrar por técnico asignado");
+
+    fireEvent.change(screen.getByLabelText("Filtrar por técnico asignado"), {
+      target: { value: "tech-1" },
+    });
+
+    await waitFor(() => {
+      expect(listIncidents).toHaveBeenCalledWith(
+        expect.objectContaining({ assigneeId: "tech-1", page: 1 }),
       );
     });
   });
