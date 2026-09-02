@@ -121,7 +121,6 @@ describe("IncidentDetailPage", () => {
 
     await waitFor(() => {
       expect(updateIncident).toHaveBeenCalledWith("i1", {
-        status: "IN_PROGRESS",
         assigneeId: "tech-1",
       });
     });

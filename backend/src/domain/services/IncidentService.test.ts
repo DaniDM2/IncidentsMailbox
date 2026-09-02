@@ -211,6 +211,61 @@ describe("IncidentService", () => {
     expect(updated.status).toBe("IN_PROGRESS");
   });
 
+  it("lets technician self-assign with status in progress in same request", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await service.update(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      "i1",
+      { assigneeId: "tech-1", status: "IN_PROGRESS" },
+    );
+
+    expect(updated.assigneeId).toBe("tech-1");
+    expect(updated.status).toBe("IN_PROGRESS");
+  });
+
+  it("forbids technician from resolving while self-assigning", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.update(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        "i1",
+        { assigneeId: "tech-1", status: "RESOLVED" },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("sets in progress when admin assigns a technician", async () => {
     const { service, incidents } = setup();
     const now = new Date();

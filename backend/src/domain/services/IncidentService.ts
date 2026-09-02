@@ -216,6 +216,24 @@ export class IncidentService {
 
     const patch: UpdateIncidentData = {};
 
+    const isUnassignedTechnician =
+      actor.role === "TECHNICIAN" && incident.assigneeId !== actor.userId;
+
+    if (isUnassignedTechnician) {
+      const hasNonAssignmentUpdate =
+        data.title !== undefined ||
+        data.description !== undefined ||
+        data.address !== undefined ||
+        data.latitude !== undefined ||
+        data.longitude !== undefined ||
+        data.categoryId !== undefined;
+      if (hasNonAssignmentUpdate) {
+        throw new ForbiddenError(
+          "Technicians can only update assignment on unassigned incidents",
+        );
+      }
+    }
+
     if (data.title !== undefined) {
       const title = data.title.trim();
       if (!title) throw new ValidationError("Title cannot be empty");
@@ -244,12 +262,6 @@ export class IncidentService {
       patch.longitude = coordinates.longitude;
     }
 
-    if (data.status !== undefined) {
-      assertStatus(data.status);
-      this.assertStatusTransition(actor, incident, data.status);
-      patch.status = data.status;
-    }
-
     if (data.assigneeId !== undefined) {
       if (actor.role === "TECHNICIAN") {
         this.assertTechnicianAssignee(actor, incident, data.assigneeId);
@@ -259,13 +271,16 @@ export class IncidentService {
       patch.assigneeId = data.assigneeId;
     }
 
-    if (data.categoryId !== undefined) {
-      if (data.categoryId !== null) {
-        await this.assertCategoryExists(data.categoryId);
-      }
-      patch.categoryId = data.categoryId;
-    }
+    const effectiveAssigneeId =
+      patch.assigneeId !== undefined ? patch.assigneeId : incident.assigneeId;
 
+    const isTechnicianSelfAssign =
+      actor.role === "TECHNICIAN" &&
+      data.assigneeId === actor.userId &&
+      incident.assigneeId === null &&
+      incident.status === "OPEN";
+
+    let autoStatus: IncidentStatus | undefined;
     if (
       patch.assigneeId !== undefined &&
       patch.assigneeId !== null &&
@@ -274,8 +289,40 @@ export class IncidentService {
     ) {
       const assignee = await this.users.findById(patch.assigneeId);
       if (assignee?.role === "TECHNICIAN") {
-        patch.status = "IN_PROGRESS";
+        autoStatus = "IN_PROGRESS";
       }
+    }
+
+    if (data.status !== undefined) {
+      assertStatus(data.status);
+
+      const skipStatusValidation =
+        isTechnicianSelfAssign && data.status === "IN_PROGRESS";
+
+      if (!skipStatusValidation) {
+        if (isUnassignedTechnician && !isTechnicianSelfAssign) {
+          throw new ForbiddenError(
+            "Technicians can only change status on incidents assigned to them",
+          );
+        }
+
+        this.assertStatusTransition(
+          actor,
+          { status: incident.status, assigneeId: effectiveAssigneeId },
+          data.status,
+        );
+      }
+
+      patch.status = data.status;
+    } else if (autoStatus !== undefined) {
+      patch.status = autoStatus;
+    }
+
+    if (data.categoryId !== undefined) {
+      if (data.categoryId !== null) {
+        await this.assertCategoryExists(data.categoryId);
+      }
+      patch.categoryId = data.categoryId;
     }
 
     await this.incidents.update(id, patch);

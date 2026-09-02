@@ -100,10 +100,18 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     setError(null);
 
     try {
-      await updateIncident(id, {
-        status,
-        assigneeId: assigneeId || null,
-      });
+      const isSelfAssigning =
+        isTechnician &&
+        incident !== null &&
+        incident.assigneeId === null &&
+        assigneeId === user.id;
+
+      await updateIncident(
+        id,
+        isSelfAssigning
+          ? { assigneeId: user.id }
+          : { status, assigneeId: assigneeId || null },
+      );
       showSuccess("Incidencia actualizada correctamente");
       navigate(-1);
     } catch (err) {
