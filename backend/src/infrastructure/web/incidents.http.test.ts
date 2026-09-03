@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
 import { FakeFileStorage } from "../../test/FakeFileStorage.js";
+import { FakeLlmService } from "../../test/FakeLlmService.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
@@ -19,6 +20,7 @@ describe("incidents HTTP", () => {
   let attachments: InMemoryIncidentAttachmentRepository;
   let notifications: InMemoryNotificationRepository;
   let files: FakeFileStorage;
+  let llm: FakeLlmService;
   let tokens: JwtTokenService;
   let app: ReturnType<typeof createApp>;
 
@@ -29,6 +31,7 @@ describe("incidents HTTP", () => {
     attachments = new InMemoryIncidentAttachmentRepository();
     notifications = new InMemoryNotificationRepository();
     files = new FakeFileStorage();
+    llm = new FakeLlmService("pong", false);
     tokens = new JwtTokenService(JWT_SECRET);
 
     users.seed({
@@ -62,6 +65,7 @@ describe("incidents HTTP", () => {
       fileStorage: files,
       tokenService: tokens,
       passwordHasher: new FakePasswordHasher(),
+      llmService: llm,
     });
   });
 
@@ -300,6 +304,69 @@ describe("incidents HTTP", () => {
     expect(filtered.status).toBe(200);
     expect(filtered.body.items).toHaveLength(1);
     expect(filtered.body.items[0].categoryId).toBe("cat-1");
+  });
+
+  it("assigns category via LLM when citizen creates without categoryId", async () => {
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    llm.setAvailable(true);
+    llm.setResponse('{"categoryId":"cat-1"}');
+
+    const created = await request(app)
+      .post("/api/incidents")
+      .set("Cookie", cookieFor("citizen-1", "CITIZEN"))
+      .send({
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Plaza 1",
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body.categoryId).toBe("cat-1");
+    expect(created.body.categoryName).toBe("Alumbrado público");
+  });
+
+  it("creates without category when LLM is unavailable", async () => {
+    const created = await request(app)
+      .post("/api/incidents")
+      .set("Cookie", cookieFor("citizen-1", "CITIZEN"))
+      .send({
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Plaza 1",
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body.categoryId).toBeNull();
+  });
+
+  it("returns 403 when citizen tries to set category on create", async () => {
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const res = await request(app)
+      .post("/api/incidents")
+      .set("Cookie", cookieFor("citizen-1", "CITIZEN"))
+      .send({
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
+        categoryId: "cat-1",
+      });
+
+    expect(res.status).toBe(403);
   });
 
   it("returns 400 when filtering by unknown category", async () => {

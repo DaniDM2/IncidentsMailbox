@@ -1,7 +1,7 @@
 # Crear incidencia
 
 ## Goal
-Un ciudadano reporta una incidencia en el buzón. Un admin puede crear incidencias en nombre de cualquier usuario y asignar técnico al crear. Opcionalmente se asigna una categoría.
+Un ciudadano reporta una incidencia en el buzón. Un admin puede crear incidencias en nombre de cualquier usuario y asignar técnico al crear. La categoría se asigna automáticamente con IA (título + descripción), salvo que un admin envíe `categoryId`.
 
 ## Flow
 
@@ -10,28 +10,34 @@ sequenceDiagram
   participant Client
   participant IncidentController
   participant IncidentService
-  participant UserRepository
-  participant IncidentCategoryRepository
+  participant Classification as IncidentClassificationService
+  participant LlmService
+  participant Categories as IncidentCategoryRepository
   participant IncidentRepository
 
   Client->>IncidentController: POST /incidents
   IncidentController->>IncidentService: create(actor, data)
-  opt categoryId present
-    IncidentService->>IncidentCategoryRepository: findById(categoryId)
+  alt admin with categoryId
+    IncidentService->>Categories: findById(categoryId)
+  else needs AI
+    IncidentService->>Classification: classify(title, description)
+    Classification->>Categories: list()
+    Classification->>LlmService: invoke(json_object)
+    LlmService-->>Classification: categoryId or fail
+    Classification-->>IncidentService: categoryId or null
   end
-  IncidentService->>UserRepository: findById(reporterId)
   IncidentService->>IncidentRepository: create(...)
-  IncidentRepository-->>IncidentService: Incident
   IncidentService-->>IncidentController: PublicIncident
   IncidentController-->>Client: 201 JSON
 ```
 
 ## Ports & adapters
 - **Driving:** `IncidentController`
-- **Domain:** `IncidentService`
-- **Driven:** `IncidentRepository`, `UserRepository`, `IncidentCategoryRepository`
+- **Domain:** `IncidentService`, `IncidentClassificationService`
+- **Driven:** `IncidentRepository`, `UserRepository`, `IncidentCategoryRepository`, `LlmService`
 
 ## Errors
 - `400` datos obligatorios inválidos o coordenadas parciales
-- `403` técnico intenta crear
-- `404` reporter, assignee o categoría inexistente
+- `403` técnico intenta crear; ciudadano envía `categoryId`
+- `404` reporter, assignee o categoría (admin) inexistente
+- Si la IA no está configurada o falla: la incidencia se crea igual con `categoryId: null`

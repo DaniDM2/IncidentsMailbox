@@ -25,6 +25,7 @@ import type { PaginatedResult } from "../repositories/Pagination.js";
 import type { NotificationRepository } from "../repositories/NotificationRepository.js";
 import type { UserRepository } from "../repositories/UserRepository.js";
 import type { FileStorage } from "./FileStorage.js";
+import { IncidentClassificationService } from "./IncidentClassificationService.js";
 
 const STATUSES: readonly IncidentStatus[] = [
   "OPEN",
@@ -110,6 +111,7 @@ export class IncidentService {
     private readonly files: FileStorage,
     private readonly notifications: NotificationRepository,
     private readonly categories: IncidentCategoryRepository,
+    private readonly classification: IncidentClassificationService,
   ) {}
 
   async create(actor: Actor, data: CreateIncidentData): Promise<PublicIncident> {
@@ -142,7 +144,15 @@ export class IncidentService {
       await this.assertValidAssignee(assigneeId);
     }
 
-    const categoryId = await this.resolveCategoryId(data.categoryId);
+    let categoryId: string | null = null;
+    if (data.categoryId !== undefined && data.categoryId !== null) {
+      if (actor.role !== "ADMIN") {
+        throw new ForbiddenError("Only admins can set category on create");
+      }
+      categoryId = await this.resolveCategoryId(data.categoryId);
+    } else {
+      categoryId = await this.classification.classify(title, description);
+    }
 
     const incident = await this.incidents.create({
       title,

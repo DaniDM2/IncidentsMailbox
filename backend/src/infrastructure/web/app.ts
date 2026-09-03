@@ -23,6 +23,7 @@ import type { FileStorage } from "../../domain/services/FileStorage.js";
 import type { LlmService } from "../../domain/services/LlmService.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
 import { IncidentCategoryService } from "../../domain/services/IncidentCategoryService.js";
+import { IncidentClassificationService } from "../../domain/services/IncidentClassificationService.js";
 import { NotificationService } from "../../domain/services/NotificationService.js";
 import type { PasswordHasher } from "../../domain/services/PasswordHasher.js";
 import type { TokenService } from "../../domain/services/TokenService.js";
@@ -73,6 +74,10 @@ export function createApp(deps: AppDependencies = {}) {
   const passwordHasher = deps.passwordHasher ?? new BcryptPasswordHasher();
   const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
   const llmService = deps.llmService ?? createLlmService();
+  const incidentClassificationService = new IncidentClassificationService(
+    llmService,
+    incidentCategoryRepository,
+  );
   const authService = new AuthService(
     userRepository,
     tokenService,
@@ -86,6 +91,7 @@ export function createApp(deps: AppDependencies = {}) {
     fileStorage,
     notificationRepository,
     incidentCategoryRepository,
+    incidentClassificationService,
   );
   const incidentCategoryService = new IncidentCategoryService(
     incidentCategoryRepository,

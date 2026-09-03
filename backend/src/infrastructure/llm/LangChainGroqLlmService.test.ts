@@ -28,9 +28,25 @@ describe("LangChainGroqLlmService", () => {
     ]);
 
     expect(result).toBe("pong");
-    expect(invokeMock).toHaveBeenCalledWith([
-      { role: "user", content: "Reply with exactly: pong" },
-    ]);
+    expect(invokeMock).toHaveBeenCalledWith(
+      [{ role: "user", content: "Reply with exactly: pong" }],
+      undefined,
+    );
+  });
+
+  it("passes response_format when responseFormat is json_object", async () => {
+    invokeMock.mockResolvedValue({ content: '{"ok":true}' });
+    const service = new LangChainGroqLlmService("test-key", "openai/gpt-oss-20b");
+
+    await service.invoke(
+      [{ role: "user", content: "Return JSON" }],
+      { responseFormat: "json_object" },
+    );
+
+    expect(invokeMock).toHaveBeenCalledWith(
+      [{ role: "user", content: "Return JSON" }],
+      { response_format: { type: "json_object" } },
+    );
   });
 
   it("joins array content parts", async () => {

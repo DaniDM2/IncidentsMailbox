@@ -1,5 +1,9 @@
 import { ChatGroq } from "@langchain/groq";
-import type { LlmMessage, LlmService } from "../../domain/services/LlmService.js";
+import type {
+  LlmInvokeOptions,
+  LlmMessage,
+  LlmService,
+} from "../../domain/services/LlmService.js";
 
 export class LangChainGroqLlmService implements LlmService {
   private readonly model: ChatGroq;
@@ -19,8 +23,15 @@ export class LangChainGroqLlmService implements LlmService {
     return true;
   }
 
-  async invoke(messages: LlmMessage[]): Promise<string> {
-    const response = await this.model.invoke(messages);
+  async invoke(
+    messages: LlmMessage[],
+    options?: LlmInvokeOptions,
+  ): Promise<string> {
+    const callOptions =
+      options?.responseFormat === "json_object"
+        ? { response_format: { type: "json_object" as const } }
+        : undefined;
+    const response = await this.model.invoke(messages, callOptions);
     if (typeof response.content === "string") {
       return response.content;
     }

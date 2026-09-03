@@ -1,20 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
+import { IncidentClassificationService } from "./IncidentClassificationService.js";
 import { IncidentService } from "./IncidentService.js";
 import { FakeFileStorage } from "../../test/FakeFileStorage.js";
+import { FakeLlmService } from "../../test/FakeLlmService.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
 
-function setup() {
+function setup(llmResponse = "pong") {
   const users = new InMemoryUserRepository();
   const incidents = new InMemoryIncidentRepository();
   const categories = new InMemoryIncidentCategoryRepository();
   const attachments = new InMemoryIncidentAttachmentRepository();
   const notifications = new InMemoryNotificationRepository();
   const files = new FakeFileStorage();
+  const llm = new FakeLlmService(llmResponse);
+  const classification = new IncidentClassificationService(llm, categories);
   const service = new IncidentService(
     incidents,
     attachments,
@@ -22,6 +26,7 @@ function setup() {
     files,
     notifications,
     categories,
+    classification,
   );
 
   users.seed({
@@ -46,7 +51,17 @@ function setup() {
     passwordHash: "hash",
   });
 
-  return { service, incidents, categories, users, attachments, files, notifications };
+  return {
+    service,
+    incidents,
+    categories,
+    users,
+    attachments,
+    files,
+    notifications,
+    llm,
+    classification,
+  };
 }
 
 describe("IncidentService", () => {
@@ -745,8 +760,8 @@ describe("IncidentService", () => {
     expect(await incidents.findById("i1")).toBeNull();
   });
 
-  it("creates an incident with a valid category", async () => {
-    const { service, categories } = setup();
+  it("creates an incident with AI-assigned category for citizens", async () => {
+    const { service, categories } = setup('{"categoryId":"cat-1"}');
     const now = new Date();
     categories.seed({
       id: "cat-1",
@@ -762,6 +777,54 @@ describe("IncidentService", () => {
         title: "Farola",
         description: "Apagada",
         address: "Plaza 1",
+      },
+    );
+
+    expect(created.categoryId).toBe("cat-1");
+    expect(created.categoryName).toBe("Alumbrado público");
+  });
+
+  it("creates without category when classification returns null", async () => {
+    const { service, llm } = setup();
+    llm.setAvailable(false);
+
+    const created = await service.create(
+      { userId: "citizen-1", role: "CITIZEN" },
+      {
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
+      },
+    );
+
+    expect(created.categoryId).toBeNull();
+  });
+
+  it("lets admin set category on create without calling AI", async () => {
+    const { service, categories, llm } = setup('{"categoryId":"cat-2"}');
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    categories.seed({
+      id: "cat-2",
+      slug: "waste",
+      name: "Residuos",
+      createdAt: now,
+      updatedAt: now,
+    });
+    llm.setError(new Error("should not be called"));
+
+    const created = await service.create(
+      { userId: "admin-1", role: "ADMIN" },
+      {
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
         categoryId: "cat-1",
       },
     );
@@ -769,12 +832,36 @@ describe("IncidentService", () => {
     expect(created.categoryId).toBe("cat-1");
   });
 
-  it("rejects create with unknown category", async () => {
-    const { service } = setup();
+  it("forbids citizens from setting category on create", async () => {
+    const { service, categories } = setup();
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
 
     await expect(
       service.create(
         { userId: "citizen-1", role: "CITIZEN" },
+        {
+          title: "Farola",
+          description: "Apagada",
+          address: "Plaza 1",
+          categoryId: "cat-1",
+        },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("rejects admin create with unknown category", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.create(
+        { userId: "admin-1", role: "ADMIN" },
         {
           title: "Farola",
           description: "Apagada",
