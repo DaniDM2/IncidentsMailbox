@@ -1,0 +1,9 @@
+# Dev helper: list Groq models for this API key.
+# Open this file in Cursor, click "Send Request" (REST Client).
+# Reads GROQ_API_KEY from the repo-root .env via {{$dotenv}}.
+# Not an app endpoint — see GET /api/ai/ping for LangChain wiring.
+
+### List available Groq models
+GET https://api.groq.com/openai/v1/models
+Authorization: Bearer {{$dotenv GROQ_API_KEY}}
+Content-Type: application/json
