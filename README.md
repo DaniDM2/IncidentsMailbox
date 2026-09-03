@@ -67,6 +67,18 @@ Vite hace proxy de `/api` hacia `http://localhost:3000`.
 
 `GET /api/health` responde `{ status, database }`. Si PostgreSQL no responde, el status HTTP es `503`.
 
+## Probar Groq (modelos disponibles)
+
+[`backend/src/infrastructure/llm/groq.http`](backend/src/infrastructure/llm/groq.http) lista los modelos activos de tu API key. No forma parte de la app: Cursor llama directo a Groq.
+
+1. Extensión [REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client) (recomendada en `.vscode/extensions.json`).
+2. `GROQ_API_KEY` en `.env` (raíz del repo).
+3. Abre el archivo y pulsa **Send Request**.
+
+La respuesta incluye ids como `openai/gpt-oss-20b`. Ese valor debe coincidir con `GROQ_MODEL` (default de la app). Whisper, TTS y Prompt Guard no sirven para chat/clasificación.
+
+Ping real de LangChain en la app: `GET /api/ai/ping` (admin + cookie).
+
 ## Auth
 
 - `POST /api/auth/login` — `{ email, password }` → cookie `mailbox_token` + usuario

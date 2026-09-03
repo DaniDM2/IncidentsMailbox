@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import multer from "multer";
 import { AuthController } from "../../application/controllers/AuthController.js";
+import { AiController } from "../../application/controllers/AiController.js";
 import { HealthController } from "../../application/controllers/HealthController.js";
 import { IncidentCategoryController } from "../../application/controllers/IncidentCategoryController.js";
 import { IncidentController } from "../../application/controllers/IncidentController.js";
@@ -19,6 +20,7 @@ import type { NotificationRepository } from "../../domain/repositories/Notificat
 import type { UserRepository } from "../../domain/repositories/UserRepository.js";
 import { AuthService } from "../../domain/services/AuthService.js";
 import type { FileStorage } from "../../domain/services/FileStorage.js";
+import type { LlmService } from "../../domain/services/LlmService.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
 import { IncidentCategoryService } from "../../domain/services/IncidentCategoryService.js";
 import { NotificationService } from "../../domain/services/NotificationService.js";
@@ -33,6 +35,10 @@ import { PrismaIncidentRepository } from "../database/PrismaIncidentRepository.j
 import { PrismaNotificationRepository } from "../database/PrismaNotificationRepository.js";
 import { PrismaUserRepository } from "../database/PrismaUserRepository.js";
 import { LocalFileStorage } from "../storage/LocalFileStorage.js";
+import {
+  createLlmService,
+  DEFAULT_GROQ_MODEL,
+} from "../llm/createLlmService.js";
 
 export type AppDependencies = {
   userRepository?: UserRepository;
@@ -43,6 +49,7 @@ export type AppDependencies = {
   fileStorage?: FileStorage;
   tokenService?: TokenService;
   passwordHasher?: PasswordHasher;
+  llmService?: LlmService;
 };
 
 export function createApp(deps: AppDependencies = {}) {
@@ -64,6 +71,8 @@ export function createApp(deps: AppDependencies = {}) {
   const tokenService =
     deps.tokenService ?? new JwtTokenService(process.env.JWT_SECRET ?? "");
   const passwordHasher = deps.passwordHasher ?? new BcryptPasswordHasher();
+  const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
+  const llmService = deps.llmService ?? createLlmService();
   const authService = new AuthService(
     userRepository,
     tokenService,
@@ -89,6 +98,7 @@ export function createApp(deps: AppDependencies = {}) {
     incidentCategoryService,
   );
   const notificationController = new NotificationController(notificationService);
+  const aiController = new AiController(llmService, groqModel);
   const requireAuth = createAuthMiddleware(tokenService);
   const healthController = new HealthController();
   const upload = multer({
@@ -109,6 +119,10 @@ export function createApp(deps: AppDependencies = {}) {
 
   api.get("/health", (req, res) => {
     void healthController.check(req, res);
+  });
+
+  api.get("/ai/ping", requireAuth, requireAdmin, (req, res) => {
+    void aiController.ping(req, res);
   });
 
   api.post("/auth/login", (req, res) => {
