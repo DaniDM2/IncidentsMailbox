@@ -52,6 +52,8 @@ export type ListIncidentsParams = {
   search?: string;
   categoryId?: string;
   assigneeId?: string;
+  status?: IncidentStatus;
+  priority?: IncidentPriority;
 };
 
 export type PaginatedIncidents = {
@@ -87,6 +89,8 @@ export async function listIncidents(
   if (params.search) query.set("search", params.search);
   if (params.categoryId) query.set("categoryId", params.categoryId);
   if (params.assigneeId) query.set("assigneeId", params.assigneeId);
+  if (params.status) query.set("status", params.status);
+  if (params.priority) query.set("priority", params.priority);
 
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
   const response = await fetch(`${apiBase}/incidents${suffix}`, {

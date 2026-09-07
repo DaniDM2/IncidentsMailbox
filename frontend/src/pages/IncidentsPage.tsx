@@ -8,7 +8,9 @@ import {
   listAssignees,
   listIncidents,
   type AssigneeUser,
+  type IncidentPriority,
   type IncidentSortField,
+  type IncidentStatus,
   type PaginatedIncidents,
   type SortDirection,
 } from "../services/incidents";
@@ -16,6 +18,12 @@ import {
   listCategories,
   type IncidentCategory,
 } from "../services/categories";
+import {
+  PRIORITIES,
+  priorityLabels,
+  STATUSES,
+  statusLabels,
+} from "./incidentLabels";
 
 type IncidentsPageProps = {
   user: AuthUser;
@@ -34,6 +42,10 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<IncidentStatus | "">("");
+  const [priorityFilter, setPriorityFilter] = useState<IncidentPriority | "">(
+    "",
+  );
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
   const [categories, setCategories] = useState<IncidentCategory[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -41,6 +53,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   const [feedback, setFeedback] = useState<string | null>(null);
   const canCreate = user.role === "CITIZEN" || user.role === "ADMIN";
   const isAdmin = user.role === "ADMIN";
+  const canSeePriority = user.role !== "CITIZEN";
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -53,7 +66,13 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   useEffect(() => {
     setPage(1);
     setSelectedIds(new Set());
-  }, [debouncedSearch, assigneeFilter, categoryFilter]);
+  }, [
+    debouncedSearch,
+    assigneeFilter,
+    categoryFilter,
+    statusFilter,
+    priorityFilter,
+  ]);
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -106,6 +125,8 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
       search: debouncedSearch || undefined,
       assigneeId: assigneeFilter || undefined,
       categoryId: categoryFilter || undefined,
+      status: statusFilter || undefined,
+      priority: canSeePriority ? priorityFilter || undefined : undefined,
     })
       .then((data) => {
         if (!cancelled) {
@@ -127,7 +148,18 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [page, sortBy, sortDir, debouncedSearch, assigneeFilter, categoryFilter, reloadKey]);
+  }, [
+    page,
+    sortBy,
+    sortDir,
+    debouncedSearch,
+    assigneeFilter,
+    categoryFilter,
+    statusFilter,
+    priorityFilter,
+    canSeePriority,
+    reloadKey,
+  ]);
 
   function handleSort(field: IncidentSortField) {
     setPage(1);
@@ -200,8 +232,8 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
         </div>
       )}
 
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="min-w-0 flex-1 basis-full lg:basis-auto">
           <label htmlFor="incident-search" className="sr-only">
             Buscar por título, descripción o dirección
           </label>
@@ -214,6 +246,48 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
             className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
           />
         </div>
+        <div className="w-full sm:w-52">
+          <label htmlFor="incident-status-filter" className="sr-only">
+            Filtrar por estado
+          </label>
+          <select
+            id="incident-status-filter"
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as IncidentStatus | "")
+            }
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+          >
+            <option value="">Todos los estados</option>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {statusLabels[status]}
+              </option>
+            ))}
+          </select>
+        </div>
+        {canSeePriority && (
+          <div className="w-full sm:w-52">
+            <label htmlFor="incident-priority-filter" className="sr-only">
+              Filtrar por prioridad
+            </label>
+            <select
+              id="incident-priority-filter"
+              value={priorityFilter}
+              onChange={(event) =>
+                setPriorityFilter(event.target.value as IncidentPriority | "")
+              }
+              className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+            >
+              <option value="">Todas las prioridades</option>
+              {PRIORITIES.map((priority) => (
+                <option key={priority} value={priority}>
+                  {priorityLabels[priority]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="w-full sm:w-64">
           <label htmlFor="incident-category-filter" className="sr-only">
             Filtrar por categoría
@@ -296,7 +370,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
               sortDir={sortDir}
               onSort={handleSort}
               showAssigneeColumn={isAdmin}
-              showPriorityColumn
+              showPriorityColumn={canSeePriority}
               selectable={isAdmin}
               selectedIds={selectedIds}
               onSelectionChange={handleSelectionChange}

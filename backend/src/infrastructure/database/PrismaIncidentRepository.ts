@@ -80,6 +80,8 @@ function buildWhere(
     reporterId?: string;
     categoryId?: string;
     assigneeId?: string | null;
+    status?: IncidentStatus;
+    priority?: IncidentPriority;
     OR?: Array<{
       title?: { contains: string; mode: "insensitive" };
       description?: { contains: string; mode: "insensitive" };
@@ -97,6 +99,12 @@ function buildWhere(
     where.assigneeId = null;
   } else if (options?.assigneeId) {
     where.assigneeId = options.assigneeId;
+  }
+  if (options?.status) {
+    where.status = options.status;
+  }
+  if (options?.priority) {
+    where.priority = options.priority;
   }
   if (options?.search?.trim()) {
     const term = options.search.trim();

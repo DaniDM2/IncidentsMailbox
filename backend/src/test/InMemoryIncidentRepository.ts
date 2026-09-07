@@ -131,6 +131,8 @@ export class InMemoryIncidentRepository implements IncidentRepository {
     const filtered = incidents
       .filter((incident) => this.matchesCategory(incident, options))
       .filter((incident) => this.matchesAssignee(incident, options))
+      .filter((incident) => this.matchesStatus(incident, options))
+      .filter((incident) => this.matchesPriority(incident, options))
       .filter((incident) => this.matchesSearch(incident, options?.search));
 
     const sorted = [...filtered].sort((a, b) =>
@@ -179,6 +181,22 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       return incident.assigneeId === null;
     }
     return incident.assigneeId === options.assigneeId;
+  }
+
+  private matchesStatus(
+    incident: Incident,
+    options?: ListIncidentsOptions,
+  ): boolean {
+    if (!options?.status) return true;
+    return incident.status === options.status;
+  }
+
+  private matchesPriority(
+    incident: Incident,
+    options?: ListIncidentsOptions,
+  ): boolean {
+    if (!options?.priority) return true;
+    return incident.priority === options.priority;
   }
 
   private matchesSearch(incident: Incident, search?: string): boolean {

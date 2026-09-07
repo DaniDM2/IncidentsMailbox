@@ -327,6 +327,12 @@ export class IncidentService {
     if (filters?.assigneeId && filters.assigneeId !== "unassigned") {
       await this.assertAssigneeFilter(filters.assigneeId);
     }
+    if (filters?.status) {
+      assertStatus(filters.status);
+    }
+    if (filters?.priority) {
+      assertPriority(filters.priority);
+    }
 
     const result =
       actor.role === "CITIZEN"

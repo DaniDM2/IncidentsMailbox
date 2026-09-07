@@ -200,4 +200,36 @@ describe("InMemoryIncidentRepository list pagination", () => {
     expect(unassigned.total).toBe(1);
     expect(unassigned.items[0]?.id).toBe("i1");
   });
+
+  it("filters by status and priority", async () => {
+    const repo = new InMemoryIncidentRepository();
+    seedIncident(
+      repo,
+      baseIncident({ id: "i1", status: "OPEN", priority: "LOW" }),
+    );
+    seedIncident(
+      repo,
+      baseIncident({ id: "i2", status: "IN_PROGRESS", priority: "HIGH" }),
+    );
+    seedIncident(
+      repo,
+      baseIncident({ id: "i3", status: "OPEN", priority: "HIGH" }),
+    );
+
+    const byStatus = await repo.list({ status: "OPEN", pageSize: 10 });
+    expect(byStatus.items.map((item) => item.id).sort()).toEqual(["i1", "i3"]);
+
+    const byPriority = await repo.list({ priority: "HIGH", pageSize: 10 });
+    expect(byPriority.items.map((item) => item.id).sort()).toEqual([
+      "i2",
+      "i3",
+    ]);
+
+    const both = await repo.list({
+      status: "OPEN",
+      priority: "HIGH",
+      pageSize: 10,
+    });
+    expect(both.items.map((item) => item.id)).toEqual(["i3"]);
+  });
 });

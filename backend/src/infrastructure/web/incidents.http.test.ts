@@ -710,6 +710,61 @@ describe("incidents HTTP", () => {
       .query({ sortBy: "invalid" })
       .set("Cookie", adminCookie);
     expect(invalidSortBy.status).toBe(400);
+
+    const invalidStatus = await request(app)
+      .get("/api/incidents")
+      .query({ status: "NOPE" })
+      .set("Cookie", adminCookie);
+    expect(invalidStatus.status).toBe(400);
+
+    const invalidPriority = await request(app)
+      .get("/api/incidents")
+      .query({ priority: "URGENT" })
+      .set("Cookie", adminCookie);
+    expect(invalidPriority.status).toBe(400);
+  });
+
+  it("filters list by status and priority", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Open low",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "LOW",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Open high",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "HIGH",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const filtered = await request(app)
+      .get("/api/incidents")
+      .query({ status: "OPEN", priority: "HIGH" })
+      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.items).toHaveLength(1);
+    expect(filtered.body.items[0].id).toBe("i2");
   });
 
   describe("POST /api/incidents/classify", () => {

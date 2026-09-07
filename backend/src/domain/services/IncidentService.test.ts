@@ -1184,6 +1184,89 @@ describe("IncidentService", () => {
     expect(list.items[0]?.id).toBe("i1");
   });
 
+  it("filters incidents by status and priority", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Open low",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "LOW",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Open high",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "HIGH",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i3",
+      title: "Resolved high",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "RESOLVED",
+      priority: "HIGH",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const byStatus = await service.list(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      { status: "OPEN" },
+    );
+    expect(byStatus.items.map((item) => item.id).sort()).toEqual(["i1", "i2"]);
+
+    const byPriority = await service.list(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      { priority: "HIGH" },
+    );
+    expect(byPriority.items.map((item) => item.id).sort()).toEqual([
+      "i2",
+      "i3",
+    ]);
+  });
+
+  it("rejects list filter with invalid status or priority", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.list(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        { status: "NOPE" as "OPEN" },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await expect(
+      service.list(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        { priority: "URGENT" as "HIGH" },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it("rejects list filter with unknown category", async () => {
     const { service } = setup();
 

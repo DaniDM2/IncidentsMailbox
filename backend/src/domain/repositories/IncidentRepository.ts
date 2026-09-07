@@ -21,6 +21,8 @@ export type IncidentListItem = Incident & {
 export type ListIncidentsOptions = {
   categoryId?: string;
   assigneeId?: string;
+  status?: IncidentStatus;
+  priority?: IncidentPriority;
   page?: number;
   pageSize?: number;
   sortBy?: IncidentSortField;

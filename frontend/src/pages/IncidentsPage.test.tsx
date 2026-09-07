@@ -238,6 +238,55 @@ describe("IncidentsPage", () => {
     });
   });
 
+  it("filters by status and priority", async () => {
+    listIncidents.mockResolvedValue(emptyPaginated());
+
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={technician} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByLabelText("Filtrar por estado"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Filtrar por prioridad"),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filtrar por estado"), {
+      target: { value: "OPEN" },
+    });
+    fireEvent.change(screen.getByLabelText("Filtrar por prioridad"), {
+      target: { value: "HIGH" },
+    });
+
+    await waitFor(() => {
+      expect(listIncidents).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: "OPEN",
+          priority: "HIGH",
+          page: 1,
+        }),
+      );
+    });
+  });
+
+  it("hides priority filter for citizens", async () => {
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={citizen} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByLabelText("Filtrar por estado"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Filtrar por prioridad"),
+    ).not.toBeInTheDocument();
+  });
+
   it("changes page from pagination controls", async () => {
     listIncidents.mockResolvedValue(
       paginatedWithItems(

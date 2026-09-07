@@ -163,6 +163,14 @@ export class IncidentController {
         : undefined;
     const search =
       typeof req.query?.search === "string" ? req.query.search : undefined;
+    const status = parseStatus(req.query?.status);
+    if (req.query?.status !== undefined && status === undefined) {
+      throw new ValidationError("Invalid status");
+    }
+    const priority = parsePriority(req.query?.priority);
+    if (req.query?.priority !== undefined && priority === undefined) {
+      throw new ValidationError("Invalid priority");
+    }
 
     const page = this.parsePositiveInt(req.query?.page, "page");
     const pageSize = this.parsePositiveInt(req.query?.pageSize, "pageSize");
@@ -177,6 +185,8 @@ export class IncidentController {
       categoryId,
       assigneeId,
       search,
+      ...(status !== undefined ? { status } : {}),
+      ...(priority !== undefined ? { priority } : {}),
       ...(page !== undefined ? { page } : {}),
       ...(pageSize !== undefined ? { pageSize } : {}),
       ...(sortBy !== undefined ? { sortBy } : {}),
