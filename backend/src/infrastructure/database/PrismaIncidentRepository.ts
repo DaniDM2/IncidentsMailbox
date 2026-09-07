@@ -1,5 +1,6 @@
 import type {
   Incident,
+  IncidentPriority,
   IncidentStatus,
 } from "../../domain/entities/Incident.js";
 import type {
@@ -22,6 +23,7 @@ function mapIncident(
     latitude: number | null;
     longitude: number | null;
     status: string;
+    priority: string;
     categoryId: string | null;
     reporterId: string;
     assigneeId: string | null;
@@ -39,6 +41,7 @@ function mapIncident(
     latitude: row.latitude,
     longitude: row.longitude,
     status: row.status as IncidentStatus,
+    priority: row.priority as IncidentPriority,
     categoryId: row.categoryId,
     reporterId: row.reporterId,
     assigneeId: row.assigneeId,
@@ -58,6 +61,7 @@ function mapIncidentWithoutRelations(
     latitude: number | null;
     longitude: number | null;
     status: string;
+    priority: string;
     categoryId: string | null;
     reporterId: string;
     assigneeId: string | null;
@@ -181,6 +185,7 @@ export class PrismaIncidentRepository implements IncidentRepository {
         latitude: input.latitude,
         longitude: input.longitude,
         status: input.status,
+        priority: input.priority,
         categoryId: input.categoryId ?? null,
         reporterId: input.reporterId,
         assigneeId: input.assigneeId,
@@ -203,6 +208,7 @@ export class PrismaIncidentRepository implements IncidentRepository {
           ? { longitude: input.longitude }
           : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.categoryId !== undefined
           ? { categoryId: input.categoryId }
           : {}),

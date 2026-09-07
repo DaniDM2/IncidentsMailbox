@@ -127,6 +127,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -141,6 +142,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "admin-1",
       assigneeId: null,
       categoryId: null,
@@ -166,6 +168,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "admin-1",
       assigneeId: null,
       categoryId: null,
@@ -190,6 +193,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -226,6 +230,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -316,7 +321,7 @@ describe("incidents HTTP", () => {
       updatedAt: now,
     });
     llm.setAvailable(true);
-    llm.setResponse('{"categoryId":"cat-1"}');
+    llm.setResponse('{"categoryId":"cat-1","priority":"HIGH"}');
 
     const created = await request(app)
       .post("/api/incidents")
@@ -330,6 +335,54 @@ describe("incidents HTTP", () => {
     expect(created.status).toBe(201);
     expect(created.body.categoryId).toBe("cat-1");
     expect(created.body.categoryName).toBe("Alumbrado público");
+    expect(created.body.priority).toBeUndefined();
+  });
+
+  it("includes priority for admin and allows patching it", async () => {
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+    llm.setAvailable(true);
+    llm.setResponse('{"categoryId":"cat-1","priority":"LOW"}');
+
+    const created = await request(app)
+      .post("/api/incidents")
+      .set("Cookie", cookieFor("citizen-1", "CITIZEN"))
+      .send({
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Plaza 1",
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body.priority).toBeUndefined();
+
+    const asAdmin = await request(app)
+      .get(`/api/incidents/${created.body.id}`)
+      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+
+    expect(asAdmin.status).toBe(200);
+    expect(asAdmin.body.priority).toBe("LOW");
+
+    const patched = await request(app)
+      .patch(`/api/incidents/${created.body.id}`)
+      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .send({ priority: "CRITICAL" });
+
+    expect(patched.status).toBe(200);
+    expect(patched.body.priority).toBe("CRITICAL");
+
+    const asCitizen = await request(app)
+      .get(`/api/incidents/${created.body.id}`)
+      .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
+
+    expect(asCitizen.status).toBe(200);
+    expect(asCitizen.body.priority).toBeUndefined();
   });
 
   it("creates without category when LLM is unavailable", async () => {
@@ -403,6 +456,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: "cat-1",
@@ -430,6 +484,7 @@ describe("incidents HTTP", () => {
         latitude: null,
         longitude: null,
         status: "OPEN",
+        priority: "MEDIUM",
         reporterId: "citizen-1",
         assigneeId: null,
         categoryId: null,
@@ -467,6 +522,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -481,6 +537,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -516,6 +573,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -530,6 +588,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -561,6 +620,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -575,6 +635,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-2",
       categoryId: null,
@@ -589,6 +650,7 @@ describe("incidents HTTP", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       categoryId: null,
@@ -709,7 +771,7 @@ describe("incidents HTTP", () => {
         updatedAt: now,
       });
       llm.setAvailable(true);
-      llm.setResponse('{"categoryId":"cat-1"}');
+      llm.setResponse('{"categoryId":"cat-1","priority":"HIGH"}');
 
       const created = await request(app)
         .post("/api/incidents")

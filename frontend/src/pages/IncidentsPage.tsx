@@ -296,6 +296,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
               sortDir={sortDir}
               onSort={handleSort}
               showAssigneeColumn={isAdmin}
+              showPriorityColumn
               selectable={isAdmin}
               selectedIds={selectedIds}
               onSelectionChange={handleSelectionChange}

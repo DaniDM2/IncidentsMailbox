@@ -1,6 +1,7 @@
-import type { IncidentStatus } from "../services/incidents";
+import type { IncidentPriority, IncidentStatus } from "../services/incidents";
 
-export const statusLabels: Record<IncidentStatus, string> = {  OPEN: "Abierta",
+export const statusLabels: Record<IncidentStatus, string> = {
+  OPEN: "Abierta",
   IN_PROGRESS: "En progreso",
   RESOLVED: "Resuelta",
   CLOSED: "Cerrada",
@@ -19,6 +20,28 @@ export const statusBadgeClasses: Record<IncidentStatus, string> = {
     "bg-[var(--status-in-progress-bg)] text-[var(--status-in-progress-fg)]",
   RESOLVED: "bg-[var(--status-resolved-bg)] text-[var(--status-resolved-fg)]",
   CLOSED: "bg-[var(--status-closed-bg)] text-[var(--status-closed-fg)]",
+};
+
+export const priorityLabels: Record<IncidentPriority, string> = {
+  LOW: "Baja",
+  MEDIUM: "Media",
+  HIGH: "Alta",
+  CRITICAL: "Crítica",
+};
+
+export const PRIORITIES: IncidentPriority[] = [
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "CRITICAL",
+];
+
+export const priorityBadgeClasses: Record<IncidentPriority, string> = {
+  LOW: "bg-[var(--priority-low-bg)] text-[var(--priority-low-fg)]",
+  MEDIUM: "bg-[var(--priority-medium-bg)] text-[var(--priority-medium-fg)]",
+  HIGH: "bg-[var(--priority-high-bg)] text-[var(--priority-high-fg)]",
+  CRITICAL:
+    "bg-[var(--priority-critical-bg)] text-[var(--priority-critical-fg)]",
 };
 
 export function formatDate(iso: string): string {

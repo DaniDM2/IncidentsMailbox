@@ -1,4 +1,4 @@
-import { PrismaClient, Role, IncidentStatus } from "@prisma/client";
+import { PrismaClient, Role, IncidentStatus, IncidentPriority } from "@prisma/client";
 import bcrypt from "bcrypt";
 
 const prisma = new PrismaClient();
@@ -177,6 +177,7 @@ async function main() {
       latitude: 40.4168,
       longitude: -3.7038,
       status: IncidentStatus.OPEN,
+      priority: IncidentPriority.HIGH,
       categoryId: lightingCategoryId,
       reporterId: citizenId,
       assigneeId: null,
@@ -189,6 +190,7 @@ async function main() {
       latitude: 40.4168,
       longitude: -3.7038,
       status: IncidentStatus.OPEN,
+      priority: IncidentPriority.HIGH,
       categoryId: lightingCategoryId,
       reporterId: citizenId,
       assigneeId: null,
@@ -204,6 +206,7 @@ async function main() {
       latitude: null,
       longitude: null,
       status: IncidentStatus.IN_PROGRESS,
+      priority: IncidentPriority.MEDIUM,
       categoryId: wasteCategoryId,
       reporterId: citizenId,
       assigneeId: technicianId,
@@ -216,6 +219,7 @@ async function main() {
       latitude: null,
       longitude: null,
       status: IncidentStatus.IN_PROGRESS,
+      priority: IncidentPriority.MEDIUM,
       categoryId: wasteCategoryId,
       reporterId: citizenId,
       assigneeId: technicianId,
@@ -232,6 +236,7 @@ async function main() {
         latitude: incident.latitude,
         longitude: incident.longitude,
         status: IncidentStatus.OPEN,
+        priority: IncidentPriority.MEDIUM,
         categoryId: null,
         reporterId: citizenId,
         assigneeId: null,
@@ -244,6 +249,7 @@ async function main() {
         latitude: incident.latitude,
         longitude: incident.longitude,
         status: IncidentStatus.OPEN,
+        priority: IncidentPriority.MEDIUM,
         categoryId: null,
         reporterId: citizenId,
         assigneeId: null,

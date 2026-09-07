@@ -62,10 +62,12 @@ const incident = {
   latitude: null,
   longitude: null,
   status: "OPEN" as const,
+  priority: "MEDIUM" as const,
   categoryId: "cat-1",
   categoryName: "Alumbrado público",
   reporterId: "citizen-1",
   assigneeId: null,
+  assigneeName: null,
   attachments: [],
   createdAt: "2026-08-31T10:00:00.000Z",
   updatedAt: "2026-08-31T10:00:00.000Z",
@@ -172,9 +174,62 @@ describe("IncidentDetailPage", () => {
     await waitFor(() => {
       expect(updateIncident).toHaveBeenCalledWith("i1", {
         status: "RESOLVED",
+        priority: "MEDIUM",
         assigneeId: "tech-1",
       });
     });
+  });
+
+  it("lets assigned technicians change priority", async () => {
+    const user = userEvent.setup();
+    getIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-1",
+      status: "IN_PROGRESS",
+      priority: "LOW",
+    });
+
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.getByLabelText("Prioridad")).toHaveValue("LOW");
+
+    await user.selectOptions(screen.getByLabelText("Prioridad"), "HIGH");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(updateIncident).toHaveBeenCalledWith("i1", {
+        status: "IN_PROGRESS",
+        priority: "HIGH",
+        assigneeId: "tech-1",
+      });
+    });
+  });
+
+  it("hides priority from citizens", async () => {
+    getIncident.mockResolvedValue({
+      id: "i1",
+      title: "Farola rota",
+      description: "No enciende",
+      address: "Plaza 1",
+      latitude: null,
+      longitude: null,
+      status: "OPEN" as const,
+      categoryId: "cat-1",
+      categoryName: "Alumbrado público",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      assigneeName: null,
+      attachments: [],
+      createdAt: "2026-08-31T10:00:00.000Z",
+      updatedAt: "2026-08-31T10:00:00.000Z",
+    });
+
+    renderPage(citizen);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.queryByText("Media")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Prioridad")).not.toBeInTheDocument();
   });
 
   it("hides resolve option while incident is still open", async () => {
@@ -291,6 +346,7 @@ describe("IncidentDetailPage", () => {
     await waitFor(() => {
       expect(updateIncident).toHaveBeenCalledWith("i1", {
         status: "OPEN",
+        priority: "MEDIUM",
         assigneeId: null,
         categoryId: "cat-2",
       });

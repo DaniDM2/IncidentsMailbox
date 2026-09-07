@@ -1,5 +1,8 @@
 import type { Response } from "express";
-import type { IncidentStatus } from "../../domain/entities/Incident.js";
+import type {
+  IncidentPriority,
+  IncidentStatus,
+} from "../../domain/entities/Incident.js";
 import type { Role } from "../../domain/entities/User.js";
 import {
   ForbiddenError,
@@ -22,10 +25,24 @@ const STATUSES: readonly IncidentStatus[] = [
   "CLOSED",
 ];
 
+const PRIORITIES: readonly IncidentPriority[] = [
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "CRITICAL",
+];
+
 function parseStatus(value: unknown): IncidentStatus | undefined {
   if (typeof value !== "string") return undefined;
   return STATUSES.includes(value as IncidentStatus)
     ? (value as IncidentStatus)
+    : undefined;
+}
+
+function parsePriority(value: unknown): IncidentPriority | undefined {
+  if (typeof value !== "string") return undefined;
+  return PRIORITIES.includes(value as IncidentPriority)
+    ? (value as IncidentPriority)
     : undefined;
 }
 
@@ -66,6 +83,11 @@ export class IncidentController {
       typeof req.body?.assigneeId === "string" ? req.body.assigneeId : null;
     const categoryId =
       typeof req.body?.categoryId === "string" ? req.body.categoryId : undefined;
+    const priority = parsePriority(req.body?.priority);
+    if (req.body?.priority !== undefined && priority === undefined) {
+      res.status(400).json({ error: "Invalid priority" });
+      return;
+    }
 
     try {
       const incident = await this.incidents.create(actorFrom(req), {
@@ -77,6 +99,7 @@ export class IncidentController {
         reporterId,
         assigneeId,
         categoryId,
+        ...(priority !== undefined ? { priority } : {}),
       });
       res.status(201).json(incident);
     } catch (error) {
@@ -238,6 +261,7 @@ export class IncidentController {
       latitude?: number | null;
       longitude?: number | null;
       status?: IncidentStatus;
+      priority?: IncidentPriority;
       categoryId?: string | null;
       assigneeId?: string | null;
     } = {};
@@ -268,6 +292,14 @@ export class IncidentController {
         return;
       }
       data.status = status;
+    }
+    if (req.body?.priority !== undefined) {
+      const priority = parsePriority(req.body.priority);
+      if (!priority) {
+        res.status(400).json({ error: "Invalid priority" });
+        return;
+      }
+      data.priority = priority;
     }
 
     try {

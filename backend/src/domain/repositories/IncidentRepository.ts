@@ -1,4 +1,8 @@
-import type { Incident, IncidentStatus } from "../entities/Incident.js";
+import type {
+  Incident,
+  IncidentPriority,
+  IncidentStatus,
+} from "../entities/Incident.js";
 import type { PaginatedResult, SortDirection } from "./Pagination.js";
 
 export type IncidentSortField =
@@ -30,6 +34,7 @@ export type CreateIncidentInput = {
   latitude: number | null;
   longitude: number | null;
   status: IncidentStatus;
+  priority: IncidentPriority;
   categoryId?: string | null;
   reporterId: string;
   assigneeId: string | null;
@@ -42,6 +47,7 @@ export type UpdateIncidentInput = {
   latitude?: number | null;
   longitude?: number | null;
   status?: IncidentStatus;
+  priority?: IncidentPriority;
   categoryId?: string | null;
   assigneeId?: string | null;
 };

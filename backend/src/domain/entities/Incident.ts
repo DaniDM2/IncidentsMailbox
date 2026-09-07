@@ -6,6 +6,8 @@ export type IncidentStatus =
   | "RESOLVED"
   | "CLOSED";
 
+export type IncidentPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
 export type Incident = {
   id: string;
   title: string;
@@ -14,6 +16,7 @@ export type Incident = {
   latitude: number | null;
   longitude: number | null;
   status: IncidentStatus;
+  priority: IncidentPriority;
   categoryId: string | null;
   reporterId: string;
   assigneeId: string | null;
@@ -29,6 +32,7 @@ export type PublicIncident = {
   latitude: number | null;
   longitude: number | null;
   status: IncidentStatus;
+  priority?: IncidentPriority;
   categoryId: string | null;
   categoryName: string | null;
   reporterId: string;
@@ -44,6 +48,7 @@ export function toPublicIncident(
   attachments: PublicIncidentAttachment[],
   categoryName: string | null = null,
   assigneeName: string | null = null,
+  includePriority = true,
 ): PublicIncident {
   return {
     id: incident.id,
@@ -53,6 +58,7 @@ export function toPublicIncident(
     latitude: incident.latitude,
     longitude: incident.longitude,
     status: incident.status,
+    ...(includePriority ? { priority: incident.priority } : {}),
     categoryId: incident.categoryId,
     categoryName,
     reporterId: incident.reporterId,

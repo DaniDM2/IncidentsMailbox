@@ -22,6 +22,15 @@
   --status-closed-bg: #ebebeb;
   --status-closed-fg: var(--muted);
 
+  --priority-low-bg: #e8eef5;
+  --priority-low-fg: var(--accent-secondary);
+  --priority-medium-bg: #fef3e2;
+  --priority-medium-fg: #9a6700;
+  --priority-high-bg: #fce8eb;
+  --priority-high-fg: var(--brand-red);
+  --priority-critical-bg: #f5d6d9;
+  --priority-critical-fg: var(--bad);
+
   --accent: var(--brand-red);
   --accent-secondary: var(--brand-blue);
   --ok: var(--brand-green);

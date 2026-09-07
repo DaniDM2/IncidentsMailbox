@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   toPublicIncident,
+  type IncidentPriority,
   type IncidentStatus,
   type PublicIncident,
 } from "../entities/Incident.js";
@@ -35,6 +36,15 @@ const STATUSES: readonly IncidentStatus[] = [
   "CLOSED",
 ];
 
+const PRIORITIES: readonly IncidentPriority[] = [
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "CRITICAL",
+];
+
+const DEFAULT_PRIORITY: IncidentPriority = "MEDIUM";
+
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -55,6 +65,7 @@ export type CreateIncidentData = {
   latitude?: number | null;
   longitude?: number | null;
   categoryId?: string | null;
+  priority?: IncidentPriority;
   reporterId?: string;
   assigneeId?: string | null;
 };
@@ -66,6 +77,7 @@ export type UpdateIncidentData = {
   latitude?: number | null;
   longitude?: number | null;
   status?: IncidentStatus;
+  priority?: IncidentPriority;
   categoryId?: string | null;
   assigneeId?: string | null;
 };
@@ -86,6 +98,12 @@ export type AttachmentContent = {
 function assertStatus(status: string): asserts status is IncidentStatus {
   if (!STATUSES.includes(status as IncidentStatus)) {
     throw new ValidationError("Invalid status");
+  }
+}
+
+function assertPriority(priority: string): asserts priority is IncidentPriority {
+  if (!PRIORITIES.includes(priority as IncidentPriority)) {
+    throw new ValidationError("Invalid priority");
   }
 }
 
@@ -145,14 +163,47 @@ export class IncidentService {
       await this.assertValidAssignee(assigneeId);
     }
 
-    let categoryId: string | null = null;
-    if (data.categoryId !== undefined && data.categoryId !== null) {
+    const adminSetsCategory =
+      data.categoryId !== undefined && data.categoryId !== null;
+    const adminSetsPriority = data.priority !== undefined;
+
+    if (adminSetsCategory || adminSetsPriority) {
       if (actor.role !== "ADMIN") {
-        throw new ForbiddenError("Only admins can set category on create");
+        throw new ForbiddenError(
+          adminSetsCategory
+            ? "Only admins can set category on create"
+            : "Only admins can set priority on create",
+        );
       }
-      categoryId = await this.resolveCategoryId(data.categoryId);
+    }
+
+    let categoryId: string | null = null;
+    let priority: IncidentPriority = DEFAULT_PRIORITY;
+
+    if (adminSetsCategory || adminSetsPriority) {
+      if (adminSetsCategory) {
+        categoryId = await this.resolveCategoryId(data.categoryId);
+      }
+      if (adminSetsPriority) {
+        assertPriority(data.priority!);
+        priority = data.priority!;
+      }
+      if (!adminSetsCategory || !adminSetsPriority) {
+        const classified = await this.classification.classify(
+          title,
+          description,
+        );
+        if (!adminSetsCategory) {
+          categoryId = classified.categoryId;
+        }
+        if (!adminSetsPriority) {
+          priority = classified.priority ?? DEFAULT_PRIORITY;
+        }
+      }
     } else {
-      categoryId = await this.classification.classify(title, description);
+      const classified = await this.classification.classify(title, description);
+      categoryId = classified.categoryId;
+      priority = classified.priority ?? DEFAULT_PRIORITY;
     }
 
     const incident = await this.incidents.create({
@@ -162,6 +213,7 @@ export class IncidentService {
       latitude: coordinates.latitude,
       longitude: coordinates.longitude,
       status: "OPEN",
+      priority,
       categoryId,
       reporterId,
       assigneeId,
@@ -171,7 +223,7 @@ export class IncidentService {
       await this.notifyAssignment(assigneeId, incident.id, title);
     }
 
-    return this.toPublic(incident.id);
+    return this.toPublic(incident.id, actor);
   }
 
   async classifyBulk(
@@ -184,6 +236,7 @@ export class IncidentService {
     results: Array<{
       id: string;
       categoryId: string | null;
+      priority: IncidentPriority | null;
       status: "classified" | "failed" | "skipped";
     }>;
   }> {
@@ -201,6 +254,7 @@ export class IncidentService {
     const results: Array<{
       id: string;
       categoryId: string | null;
+      priority: IncidentPriority | null;
       status: "classified" | "failed" | "skipped";
     }> = [];
 
@@ -208,22 +262,40 @@ export class IncidentService {
       const incident = await this.incidents.findById(id);
       if (!incident) {
         skipped++;
-        results.push({ id, categoryId: null, status: "skipped" });
+        results.push({
+          id,
+          categoryId: null,
+          priority: null,
+          status: "skipped",
+        });
         continue;
       }
 
-      const categoryId = await this.classification.classify(
+      const result = await this.classification.classify(
         incident.title,
         incident.description,
       );
 
-      if (categoryId) {
-        await this.incidents.update(id, { categoryId });
+      if (result.categoryId || result.priority) {
+        await this.incidents.update(id, {
+          ...(result.categoryId ? { categoryId: result.categoryId } : {}),
+          ...(result.priority ? { priority: result.priority } : {}),
+        });
         classified++;
-        results.push({ id, categoryId, status: "classified" });
+        results.push({
+          id,
+          categoryId: result.categoryId,
+          priority: result.priority,
+          status: "classified",
+        });
       } else {
         failed++;
-        results.push({ id, categoryId: null, status: "failed" });
+        results.push({
+          id,
+          categoryId: null,
+          priority: null,
+          status: "failed",
+        });
       }
     }
 
@@ -263,14 +335,16 @@ export class IncidentService {
 
     return {
       ...result,
-      items: result.items.map((incident) => this.toPublicListItem(incident)),
+      items: result.items.map((incident) =>
+        this.toPublicListItem(incident, actor),
+      ),
     };
   }
 
   async getById(actor: Actor, id: string): Promise<PublicIncident> {
     const incident = await this.requireIncident(id);
     this.assertCanView(actor, incident.reporterId);
-    return this.toPublic(id);
+    return this.toPublic(id, actor);
   }
 
   async update(
@@ -296,7 +370,8 @@ export class IncidentService {
         data.address !== undefined ||
         data.latitude !== undefined ||
         data.longitude !== undefined ||
-        data.categoryId !== undefined;
+        data.categoryId !== undefined ||
+        data.priority !== undefined;
       if (hasNonAssignmentUpdate) {
         throw new ForbiddenError(
           "Technicians can only update assignment on unassigned incidents",
@@ -395,6 +470,11 @@ export class IncidentService {
       patch.categoryId = data.categoryId;
     }
 
+    if (data.priority !== undefined) {
+      assertPriority(data.priority);
+      patch.priority = data.priority;
+    }
+
     await this.incidents.update(id, patch);
 
     if (
@@ -414,7 +494,7 @@ export class IncidentService {
       await this.notifyAssignment(data.assigneeId, id, incident.title);
     }
 
-    return this.toPublic(id);
+    return this.toPublic(id, actor);
   }
 
   async delete(actor: Actor, id: string): Promise<void> {
@@ -484,16 +564,20 @@ export class IncidentService {
     };
   }
 
-  private toPublicListItem(incident: IncidentListItem): PublicIncident {
+  private toPublicListItem(
+    incident: IncidentListItem,
+    actor: Actor,
+  ): PublicIncident {
     return toPublicIncident(
       incident,
       [],
       incident.categoryName,
       incident.assigneeName,
+      actor.role !== "CITIZEN",
     );
   }
 
-  private async toPublic(id: string): Promise<PublicIncident> {
+  private async toPublic(id: string, actor: Actor): Promise<PublicIncident> {
     const incident = await this.requireIncident(id);
     const rows = await this.attachments.listByIncident(id);
     const categoryName = incident.categoryId
@@ -507,6 +591,7 @@ export class IncidentService {
       rows.map(toPublicIncidentAttachment),
       categoryName,
       assigneeName,
+      actor.role !== "CITIZEN",
     );
   }
 

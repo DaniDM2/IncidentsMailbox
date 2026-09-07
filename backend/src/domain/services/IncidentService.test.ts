@@ -85,6 +85,7 @@ describe("IncidentService", () => {
       reporterId: "citizen-1",
       assigneeId: null,
     });
+    expect(created.priority).toBeUndefined();
   });
 
   it("rejects technician creating incidents", async () => {
@@ -113,6 +114,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -127,6 +129,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "admin-1",
       assigneeId: null,
       categoryId: null,
@@ -150,6 +153,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -164,6 +168,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "admin-1",
       assigneeId: null,
       categoryId: null,
@@ -186,6 +191,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "admin-1",
       assigneeId: null,
       categoryId: null,
@@ -209,6 +215,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -237,6 +244,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -265,6 +273,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -292,6 +301,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -320,6 +330,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "IN_PROGRESS",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       categoryId: null,
@@ -347,6 +358,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       categoryId: null,
@@ -374,6 +386,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -401,6 +414,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -428,6 +442,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       categoryId: null,
@@ -455,6 +470,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "CLOSED",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -482,6 +498,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -536,6 +553,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -565,6 +583,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -606,6 +625,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -659,6 +679,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "IN_PROGRESS",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       categoryId: null,
@@ -686,6 +707,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -745,6 +767,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -761,7 +784,9 @@ describe("IncidentService", () => {
   });
 
   it("creates an incident with AI-assigned category for citizens", async () => {
-    const { service, categories } = setup('{"categoryId":"cat-1"}');
+    const { service, categories } = setup(
+      '{"categoryId":"cat-1","priority":"HIGH"}',
+    );
     const now = new Date();
     categories.seed({
       id: "cat-1",
@@ -782,6 +807,7 @@ describe("IncidentService", () => {
 
     expect(created.categoryId).toBe("cat-1");
     expect(created.categoryName).toBe("Alumbrado público");
+    expect(created.priority).toBeUndefined();
   });
 
   it("creates without category when classification returns null", async () => {
@@ -800,8 +826,102 @@ describe("IncidentService", () => {
     expect(created.categoryId).toBeNull();
   });
 
+  it("defaults priority to MEDIUM when AI unavailable and omits it for citizens", async () => {
+    const { service, llm, incidents } = setup();
+    llm.setAvailable(false);
+
+    const created = await service.create(
+      { userId: "citizen-1", role: "CITIZEN" },
+      {
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
+      },
+    );
+
+    expect(created.priority).toBeUndefined();
+    const stored = await incidents.findById(created.id);
+    expect(stored?.priority).toBe("MEDIUM");
+  });
+
+  it("includes priority for technicians and admins", async () => {
+    const { service, categories } = setup(
+      '{"categoryId":"cat-1","priority":"CRITICAL"}',
+    );
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const created = await service.create(
+      { userId: "admin-1", role: "ADMIN" },
+      {
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
+      },
+    );
+
+    expect(created.priority).toBe("CRITICAL");
+
+    const asTech = await service.getById(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      created.id,
+    );
+    expect(asTech.priority).toBe("CRITICAL");
+  });
+
+  it("lets admin set priority on create", async () => {
+    const { service, categories, llm } = setup(
+      '{"categoryId":"cat-1","priority":"LOW"}',
+    );
+    const now = new Date();
+    categories.seed({
+      id: "cat-1",
+      slug: "lighting",
+      name: "Alumbrado público",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const created = await service.create(
+      { userId: "admin-1", role: "ADMIN" },
+      {
+        title: "Farola",
+        description: "Apagada",
+        address: "Plaza 1",
+        priority: "HIGH",
+      },
+    );
+
+    expect(created.priority).toBe("HIGH");
+    expect(created.categoryId).toBe("cat-1");
+  });
+
+  it("forbids citizens from setting priority on create", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.create(
+        { userId: "citizen-1", role: "CITIZEN" },
+        {
+          title: "Farola",
+          description: "Apagada",
+          address: "Plaza 1",
+          priority: "HIGH",
+        },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("lets admin set category on create without calling AI", async () => {
-    const { service, categories, llm } = setup('{"categoryId":"cat-2"}');
+    const { service, categories, llm } = setup(
+      '{"categoryId":"cat-2","priority":"LOW"}',
+    );
     const now = new Date();
     categories.seed({
       id: "cat-1",
@@ -826,10 +946,68 @@ describe("IncidentService", () => {
         description: "Apagada",
         address: "Plaza 1",
         categoryId: "cat-1",
+        priority: "MEDIUM",
       },
     );
 
     expect(created.categoryId).toBe("cat-1");
+    expect(created.priority).toBe("MEDIUM");
+  });
+
+  it("updates priority on incident", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await service.update(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      "i1",
+      { priority: "HIGH" },
+    );
+
+    expect(updated.priority).toBe("HIGH");
+  });
+
+  it("forbids unassigned technicians from updating priority", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.update(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        "i1",
+        { priority: "HIGH" },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("forbids citizens from setting category on create", async () => {
@@ -897,6 +1075,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: "cat-1",
@@ -931,6 +1110,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: "cat-1",
@@ -972,6 +1152,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: "cat-1",
@@ -986,6 +1167,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: "cat-2",
@@ -1025,6 +1207,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       categoryId: null,
@@ -1048,6 +1231,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: null,
       categoryId: null,
@@ -1062,6 +1246,7 @@ describe("IncidentService", () => {
       latitude: null,
       longitude: null,
       status: "OPEN",
+      priority: "MEDIUM",
       reporterId: "citizen-1",
       assigneeId: "tech-1",
       categoryId: null,
@@ -1098,7 +1283,7 @@ describe("IncidentService", () => {
   describe("classifyBulk", () => {
     it("classifies multiple incidents", async () => {
       const { service, incidents, categories, llm } = setup(
-        '{"categoryId":"cat-roads"}',
+        '{"categoryId":"cat-roads","priority":"HIGH"}',
       );
       const now = new Date();
       categories.seed({
@@ -1116,6 +1301,7 @@ describe("IncidentService", () => {
         latitude: null,
         longitude: null,
         status: "OPEN",
+        priority: "MEDIUM",
         reporterId: "citizen-1",
         assigneeId: null,
         categoryId: null,
@@ -1130,6 +1316,7 @@ describe("IncidentService", () => {
         latitude: null,
         longitude: null,
         status: "OPEN",
+        priority: "MEDIUM",
         reporterId: "citizen-1",
         assigneeId: null,
         categoryId: null,
@@ -1147,10 +1334,16 @@ describe("IncidentService", () => {
       expect(result.skipped).toBe(0);
       expect(result.results).toHaveLength(2);
       expect(result.results[0]?.categoryId).toBe("cat-roads");
+      expect(result.results[0]?.priority).toBe("HIGH");
+
+      const stored = await incidents.findById("i1");
+      expect(stored?.priority).toBe("HIGH");
     });
 
     it("skips missing incidents", async () => {
-      const { service, llm } = setup('{"categoryId":"cat-1"}');
+      const { service, llm } = setup(
+        '{"categoryId":"cat-1","priority":"LOW"}',
+      );
 
       const result = await service.classifyBulk(
         { userId: "admin-1", role: "ADMIN" },
@@ -1173,6 +1366,7 @@ describe("IncidentService", () => {
         latitude: null,
         longitude: null,
         status: "OPEN",
+        priority: "MEDIUM",
         reporterId: "citizen-1",
         assigneeId: null,
         categoryId: null,

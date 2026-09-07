@@ -1,4 +1,8 @@
-import type { Incident, IncidentStatus } from "../domain/entities/Incident.js";
+import type {
+  Incident,
+  IncidentPriority,
+  IncidentStatus,
+} from "../domain/entities/Incident.js";
 import type {
   CreateIncidentInput,
   IncidentListItem,
@@ -67,6 +71,7 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       latitude: input.latitude,
       longitude: input.longitude,
       status: input.status,
+      priority: input.priority,
       categoryId: input.categoryId ?? null,
       reporterId: input.reporterId,
       assigneeId: input.assigneeId,
@@ -92,6 +97,9 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
       ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
       ...(input.status !== undefined ? { status: input.status as IncidentStatus } : {}),
+      ...(input.priority !== undefined
+        ? { priority: input.priority as IncidentPriority }
+        : {}),
       ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
       ...(input.assigneeId !== undefined ? { assigneeId: input.assigneeId } : {}),
       updatedAt: new Date(),

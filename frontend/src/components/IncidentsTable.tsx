@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { IncidentPriorityBadge } from "./IncidentPriorityBadge";
 import { IncidentStatusBadge } from "./IncidentStatusBadge";
 import type {
   IncidentSortField,
@@ -14,22 +15,15 @@ type IncidentsTableProps = {
   onSort: (field: IncidentSortField) => void;
   linkState?: { from?: "home" };
   showAssigneeColumn?: boolean;
+  showPriorityColumn?: boolean;
   selectable?: boolean;
   selectedIds?: Set<string>;
   onSelectionChange?: (ids: Set<string>) => void;
 };
 
-const baseSortableColumns: Array<{
-  field: IncidentSortField;
-  label: string;
-}> = [
-  { field: "title", label: "Título" },
-  { field: "status", label: "Estado" },
-  { field: "category", label: "Categoría" },
-  { field: "createdAt", label: "Fecha creación" },
-];
-
-const assigneeColumn = { field: "assignee" as const, label: "Técnico asignado" };
+type Column =
+  | { kind: "sort"; field: IncidentSortField; label: string }
+  | { kind: "static"; key: string; label: string };
 
 function sortIndicator(
   field: IncidentSortField,
@@ -47,13 +41,24 @@ export function IncidentsTable({
   onSort,
   linkState,
   showAssigneeColumn = false,
+  showPriorityColumn = false,
   selectable = false,
   selectedIds = new Set(),
   onSelectionChange,
 }: IncidentsTableProps) {
-  const sortableColumns = showAssigneeColumn
-    ? [...baseSortableColumns.slice(0, 3), assigneeColumn, ...baseSortableColumns.slice(3)]
-    : baseSortableColumns;
+  const columns: Column[] = [
+    { kind: "sort", field: "title", label: "Título" },
+    { kind: "sort", field: "status", label: "Estado" },
+    ...(showPriorityColumn
+      ? [{ kind: "static" as const, key: "priority", label: "Prioridad" }]
+      : []),
+    { kind: "sort", field: "category", label: "Categoría" },
+    ...(showAssigneeColumn
+      ? [{ kind: "sort" as const, field: "assignee" as const, label: "Técnico asignado" }]
+      : []),
+    { kind: "sort", field: "createdAt", label: "Fecha creación" },
+    { kind: "static", key: "address", label: "Dirección" },
+  ];
 
   const allSelected =
     selectable &&
@@ -95,21 +100,28 @@ export function IncidentsTable({
                 />
               </th>
             )}
-            {sortableColumns.map((column) => (
-              <th key={column.field} scope="col" className="px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => onSort(column.field)}
-                  className="font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
+            {columns.map((column) =>
+              column.kind === "sort" ? (
+                <th key={column.field} scope="col" className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => onSort(column.field)}
+                    className="font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
+                  >
+                    {column.label}
+                    {sortIndicator(column.field, sortBy, sortDir)}
+                  </button>
+                </th>
+              ) : (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className="px-4 py-3 font-semibold text-[var(--ink)]"
                 >
                   {column.label}
-                  {sortIndicator(column.field, sortBy, sortDir)}
-                </button>
-              </th>
-            ))}
-            <th scope="col" className="px-4 py-3 font-semibold text-[var(--ink)]">
-              Dirección
-            </th>
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
@@ -140,6 +152,15 @@ export function IncidentsTable({
               <td className="px-4 py-3">
                 <IncidentStatusBadge status={incident.status} />
               </td>
+              {showPriorityColumn && (
+                <td className="px-4 py-3">
+                  {incident.priority ? (
+                    <IncidentPriorityBadge priority={incident.priority} />
+                  ) : (
+                    "—"
+                  )}
+                </td>
+              )}
               <td className="px-4 py-3 text-[var(--muted)]">
                 {incident.categoryName ?? "—"}
               </td>

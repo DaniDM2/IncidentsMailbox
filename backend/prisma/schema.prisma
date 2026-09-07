@@ -20,6 +20,13 @@ enum IncidentStatus {
   CLOSED
 }
 
+enum IncidentPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
 enum NotificationType {
   INCIDENT_ASSIGNED
 }
@@ -54,6 +61,7 @@ model Incident {
   latitude    Float?
   longitude   Float?
   status      IncidentStatus       @default(OPEN)
+  priority    IncidentPriority     @default(MEDIUM)
   categoryId  String?
   category    IncidentCategory?    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   reporterId  String

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { IncidentsTable } from "../components/IncidentsTable";
 import { NotificationBell } from "../components/NotificationBell";
+import { IncidentPriorityBadge } from "../components/IncidentPriorityBadge";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
@@ -206,7 +207,12 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
                       <p className="font-semibold text-[var(--ink)]">
                         {incident.title}
                       </p>
-                      <IncidentStatusBadge status={incident.status} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        {incident.priority && (
+                          <IncidentPriorityBadge priority={incident.priority} />
+                        )}
+                        <IncidentStatusBadge status={incident.status} />
+                      </div>
                     </div>
                     <p className="mt-1 text-sm text-[var(--muted)]">
                       {incident.address} · {formatDate(incident.createdAt)}

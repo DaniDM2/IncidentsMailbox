@@ -10,11 +10,20 @@ import {
   updateIncident,
   uploadIncidentAttachment,
   type AssigneeUser,
+  type IncidentPriority,
   type IncidentStatus,
   type PublicIncident,
 } from "../services/incidents";
+import { IncidentPriorityBadge } from "../components/IncidentPriorityBadge";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
-import { formatDate, STATUSES, statusLabels, technicianStatusOptions } from "./incidentLabels";
+import {
+  formatDate,
+  PRIORITIES,
+  priorityLabels,
+  STATUSES,
+  statusLabels,
+  technicianStatusOptions,
+} from "./incidentLabels";
 import { validateAttachmentFile } from "./incidentAttachments";
 
 type IncidentDetailPageProps = {
@@ -36,6 +45,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
   const [categories, setCategories] = useState<IncidentCategory[]>([]);
   const [status, setStatus] = useState<IncidentStatus>("OPEN");
+  const [priority, setPriority] = useState<IncidentPriority>("MEDIUM");
   const [assigneeId, setAssigneeId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -57,6 +67,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
         if (!cancelled) {
           setIncident(data);
           setStatus(data.status);
+          setPriority(data.priority ?? "MEDIUM");
           setAssigneeId(data.assigneeId ?? "");
           setCategoryId(data.categoryId ?? "");
           setLoading(false);
@@ -134,6 +145,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
           ? { assigneeId: user.id }
           : {
               status,
+              priority,
               assigneeId: assigneeId || null,
               ...(isAdmin ? { categoryId: categoryId || null } : {}),
             },
@@ -271,7 +283,12 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
               <h2 className="text-2xl font-semibold text-[var(--ink)]">
                 {incident.title}
               </h2>
-              <IncidentStatusBadge status={incident.status} />
+              <div className="flex flex-wrap items-center gap-2">
+                {incident.priority && (
+                  <IncidentPriorityBadge priority={incident.priority} />
+                )}
+                <IncidentStatusBadge status={incident.status} />
+              </div>
             </div>
             <p className="mb-4 text-[var(--ink)]">{incident.description}</p>
             <dl className="grid gap-2 text-sm">
@@ -376,6 +393,24 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                       {statusOptions.map((item) => (
                         <option key={item} value={item}>
                           {statusLabels[item]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {(isAdmin || (isTechnician && isAssignedToMe)) && (
+                  <label className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
+                    Prioridad
+                    <select
+                      value={priority}
+                      onChange={(e) =>
+                        setPriority(e.target.value as IncidentPriority)
+                      }
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                    >
+                      {PRIORITIES.map((item) => (
+                        <option key={item} value={item}>
+                          {priorityLabels[item]}
                         </option>
                       ))}
                     </select>

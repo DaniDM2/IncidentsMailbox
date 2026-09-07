@@ -7,6 +7,8 @@ export type IncidentStatus =
   | "RESOLVED"
   | "CLOSED";
 
+export type IncidentPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
 export type PublicIncidentAttachment = {
   id: string;
   fileName: string;
@@ -22,6 +24,7 @@ export type PublicIncident = {
   latitude: number | null;
   longitude: number | null;
   status: IncidentStatus;
+  priority?: IncidentPriority;
   categoryId: string | null;
   categoryName: string | null;
   reporterId: string;
@@ -134,6 +137,7 @@ export async function updateIncident(
     latitude?: number | null;
     longitude?: number | null;
     status?: IncidentStatus;
+    priority?: IncidentPriority;
     categoryId?: string | null;
     assigneeId?: string | null;
   },
@@ -177,6 +181,7 @@ export type ClassifyResult = {
   results: Array<{
     id: string;
     categoryId: string | null;
+    priority: IncidentPriority | null;
     status: "classified" | "failed" | "skipped";
   }>;
 };

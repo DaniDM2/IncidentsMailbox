@@ -1,7 +1,7 @@
 # Classify incidents (bulk)
 
 ## Goal
-An admin selects one or more incidents and classifies them via LLM into the appropriate category.
+An admin selects one or more incidents and classifies them via LLM into the appropriate category and priority.
 
 ## Flow
 ```mermaid
@@ -28,10 +28,10 @@ sequenceDiagram
         else found
             Svc->>Cls: classify(title, description)
             Cls->>LLM: invoke(messages, json_object)
-            LLM-->>Cls: { categoryId }
-            alt valid categoryId
-                Svc->>Repo: update(id, { categoryId })
-            else null
+            LLM-->>Cls: { categoryId, priority }
+            alt categoryId or priority valid
+                Svc->>Repo: update(id, partial fields)
+            else both null
                 Svc->>Svc: failed
             end
         end

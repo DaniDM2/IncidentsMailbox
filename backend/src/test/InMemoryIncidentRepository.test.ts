@@ -19,6 +19,7 @@ function baseIncident(overrides: Partial<Incident> = {}): Incident {
     latitude: null,
     longitude: null,
     status: "OPEN",
+    priority: "MEDIUM",
     categoryId: null,
     reporterId: "citizen-1",
     assigneeId: null,
