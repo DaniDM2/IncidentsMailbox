@@ -1094,4 +1094,122 @@ describe("IncidentService", () => {
       ),
     ).rejects.toBeInstanceOf(ValidationError);
   });
+
+  describe("classifyBulk", () => {
+    it("classifies multiple incidents", async () => {
+      const { service, incidents, categories, llm } = setup(
+        '{"categoryId":"cat-roads"}',
+      );
+      const now = new Date();
+      categories.seed({
+        id: "cat-roads",
+        slug: "roads",
+        name: "Vías públicas",
+        createdAt: now,
+        updatedAt: now,
+      });
+      incidents.seed({
+        id: "i1",
+        title: "Bache",
+        description: "Un bache",
+        address: "Calle 1",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      incidents.seed({
+        id: "i2",
+        title: "Acera rota",
+        description: "Acera",
+        address: "Calle 2",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const result = await service.classifyBulk(
+        { userId: "admin-1", role: "ADMIN" },
+        ["i1", "i2"],
+      );
+
+      expect(result.classified).toBe(2);
+      expect(result.failed).toBe(0);
+      expect(result.skipped).toBe(0);
+      expect(result.results).toHaveLength(2);
+      expect(result.results[0]?.categoryId).toBe("cat-roads");
+    });
+
+    it("skips missing incidents", async () => {
+      const { service, llm } = setup('{"categoryId":"cat-1"}');
+
+      const result = await service.classifyBulk(
+        { userId: "admin-1", role: "ADMIN" },
+        ["nonexistent"],
+      );
+
+      expect(result.skipped).toBe(1);
+      expect(result.results[0]?.status).toBe("skipped");
+    });
+
+    it("reports failed when classify returns null", async () => {
+      const { service, incidents, llm } = setup("pong");
+      const now = new Date();
+      llm.setResponse("invalid json");
+      incidents.seed({
+        id: "i1",
+        title: "Test",
+        description: "Test",
+        address: "Addr",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const result = await service.classifyBulk(
+        { userId: "admin-1", role: "ADMIN" },
+        ["i1"],
+      );
+
+      expect(result.failed).toBe(1);
+      expect(result.results[0]?.status).toBe("failed");
+    });
+
+    it("rejects non-admin", async () => {
+      const { service } = setup();
+
+      await expect(
+        service.classifyBulk(
+          { userId: "citizen-1", role: "CITIZEN" },
+          ["i1"],
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("throws ServiceUnavailableError when LLM is unavailable", async () => {
+      const { service, llm } = setup();
+      llm.setAvailable(false);
+
+      await expect(
+        service.classifyBulk(
+          { userId: "admin-1", role: "ADMIN" },
+          ["i1"],
+        ),
+      ).rejects.toThrow("LLM is not configured");
+    });
+  });
 });

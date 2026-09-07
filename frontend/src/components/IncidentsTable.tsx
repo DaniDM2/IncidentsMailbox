@@ -14,6 +14,9 @@ type IncidentsTableProps = {
   onSort: (field: IncidentSortField) => void;
   linkState?: { from?: "home" };
   showAssigneeColumn?: boolean;
+  selectable?: boolean;
+  selectedIds?: Set<string>;
+  onSelectionChange?: (ids: Set<string>) => void;
 };
 
 const baseSortableColumns: Array<{
@@ -44,16 +47,54 @@ export function IncidentsTable({
   onSort,
   linkState,
   showAssigneeColumn = false,
+  selectable = false,
+  selectedIds = new Set(),
+  onSelectionChange,
 }: IncidentsTableProps) {
   const sortableColumns = showAssigneeColumn
     ? [...baseSortableColumns.slice(0, 3), assigneeColumn, ...baseSortableColumns.slice(3)]
     : baseSortableColumns;
+
+  const allSelected =
+    selectable &&
+    incidents.length > 0 &&
+    incidents.every((i) => selectedIds.has(i.id));
+
+  function toggleAll() {
+    if (!onSelectionChange) return;
+    if (allSelected) {
+      onSelectionChange(new Set());
+    } else {
+      onSelectionChange(new Set(incidents.map((i) => i.id)));
+    }
+  }
+
+  function toggleOne(id: string) {
+    if (!onSelectionChange) return;
+    const next = new Set(selectedIds);
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    onSelectionChange(next);
+  }
 
   return (
     <div className="overflow-x-auto rounded-md border border-[var(--border)]">
       <table className="min-w-full text-left text-sm">
         <thead className="border-b border-[var(--border)] bg-[var(--surface-elevated)]">
           <tr>
+            {selectable && (
+              <th scope="col" className="w-10 px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAll}
+                  aria-label="Seleccionar todas"
+                />
+              </th>
+            )}
             {sortableColumns.map((column) => (
               <th key={column.field} scope="col" className="px-4 py-3">
                 <button
@@ -77,6 +118,16 @@ export function IncidentsTable({
               key={incident.id}
               className="border-b border-[var(--border)] last:border-b-0"
             >
+              {selectable && (
+                <td className="px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(incident.id)}
+                    onChange={() => toggleOne(incident.id)}
+                    aria-label={`Seleccionar ${incident.title}`}
+                  />
+                </td>
+              )}
               <td className="px-4 py-3">
                 <Link
                   to={`/incidents/${incident.id}`}

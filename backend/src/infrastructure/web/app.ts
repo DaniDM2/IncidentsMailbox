@@ -163,6 +163,10 @@ export function createApp(deps: AppDependencies = {}) {
     void incidentCategoryController.list(req, res);
   });
 
+  api.post("/incidents/classify", requireAuth, requireAdmin, (req, res) => {
+    void incidentController.classifyBulk(req, res);
+  });
+
   api.post("/incidents", requireAuth, (req, res) => {
     void incidentController.create(req, res);
   });

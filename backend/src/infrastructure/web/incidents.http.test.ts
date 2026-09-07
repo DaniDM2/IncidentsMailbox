@@ -649,4 +649,86 @@ describe("incidents HTTP", () => {
       .set("Cookie", adminCookie);
     expect(invalidSortBy.status).toBe(400);
   });
+
+  describe("POST /api/incidents/classify", () => {
+    it("returns 401 without auth", async () => {
+      const res = await request(app)
+        .post("/api/incidents/classify")
+        .send({ incidentIds: ["i1"] });
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 403 for non-admin", async () => {
+      const res = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", cookieFor("citizen-1", "CITIZEN"))
+        .send({ incidentIds: ["i1"] });
+      expect(res.status).toBe(403);
+    });
+
+    it("returns 400 for invalid body", async () => {
+      const adminCookie = cookieFor("admin-1", "ADMIN");
+
+      const empty = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", adminCookie)
+        .send({});
+      expect(empty.status).toBe(400);
+
+      const notArray = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", adminCookie)
+        .send({ incidentIds: "i1" });
+      expect(notArray.status).toBe(400);
+
+      const emptyArray = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", adminCookie)
+        .send({ incidentIds: [] });
+      expect(emptyArray.status).toBe(400);
+    });
+
+    it("returns 503 when LLM is unavailable", async () => {
+      llm.setAvailable(false);
+
+      const res = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", cookieFor("admin-1", "ADMIN"))
+        .send({ incidentIds: ["i1"] });
+
+      expect(res.status).toBe(503);
+    });
+
+    it("classifies incidents with fake LLM", async () => {
+      const now = new Date();
+      categories.seed({
+        id: "cat-1",
+        slug: "lighting",
+        name: "Alumbrado público",
+        createdAt: now,
+        updatedAt: now,
+      });
+      llm.setAvailable(true);
+      llm.setResponse('{"categoryId":"cat-1"}');
+
+      const created = await request(app)
+        .post("/api/incidents")
+        .set("Cookie", cookieFor("citizen-1", "CITIZEN"))
+        .send({
+          title: "Farola rota",
+          description: "No enciende",
+          address: "Plaza 1",
+        });
+
+      const res = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", cookieFor("admin-1", "ADMIN"))
+        .send({ incidentIds: [created.body.id] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.classified).toBe(1);
+      expect(res.body.failed).toBe(0);
+      expect(res.body.results[0].categoryId).toBe("cat-1");
+    });
+  });
 });

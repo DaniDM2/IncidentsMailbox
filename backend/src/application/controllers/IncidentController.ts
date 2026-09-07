@@ -4,6 +4,7 @@ import type { Role } from "../../domain/entities/User.js";
 import {
   ForbiddenError,
   NotFoundError,
+  ServiceUnavailableError,
   ValidationError,
 } from "../../domain/errors.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
@@ -79,6 +80,41 @@ export class IncidentController {
       });
       res.status(201).json(incident);
     } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async classifyBulk(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const incidentIds = req.body?.incidentIds;
+    if (
+      !Array.isArray(incidentIds) ||
+      incidentIds.length === 0 ||
+      !incidentIds.every((id: unknown) => typeof id === "string")
+    ) {
+      res
+        .status(400)
+        .json({ error: "incidentIds must be a non-empty array of strings" });
+      return;
+    }
+
+    if (incidentIds.length > 50) {
+      res
+        .status(400)
+        .json({ error: "Cannot classify more than 50 incidents at once" });
+      return;
+    }
+
+    try {
+      const result = await this.incidents.classifyBulk(
+        actorFrom(req),
+        incidentIds as string[],
+      );
+      res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof ServiceUnavailableError) {
+        res.status(503).json({ error: error.message });
+        return;
+      }
       this.handleError(error, res);
     }
   }

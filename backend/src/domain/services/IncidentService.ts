@@ -11,6 +11,7 @@ import {
 import {
   ForbiddenError,
   NotFoundError,
+  ServiceUnavailableError,
   ValidationError,
 } from "../errors.js";
 import { toPublicUser, type PublicUser, type Role } from "../entities/User.js";
@@ -171,6 +172,62 @@ export class IncidentService {
     }
 
     return this.toPublic(incident.id);
+  }
+
+  async classifyBulk(
+    actor: Actor,
+    incidentIds: string[],
+  ): Promise<{
+    classified: number;
+    failed: number;
+    skipped: number;
+    results: Array<{
+      id: string;
+      categoryId: string | null;
+      status: "classified" | "failed" | "skipped";
+    }>;
+  }> {
+    if (actor.role !== "ADMIN") {
+      throw new ForbiddenError("Only admins can classify incidents");
+    }
+
+    if (!this.classification.isAvailable()) {
+      throw new ServiceUnavailableError("LLM is not configured");
+    }
+
+    let classified = 0;
+    let failed = 0;
+    let skipped = 0;
+    const results: Array<{
+      id: string;
+      categoryId: string | null;
+      status: "classified" | "failed" | "skipped";
+    }> = [];
+
+    for (const id of incidentIds) {
+      const incident = await this.incidents.findById(id);
+      if (!incident) {
+        skipped++;
+        results.push({ id, categoryId: null, status: "skipped" });
+        continue;
+      }
+
+      const categoryId = await this.classification.classify(
+        incident.title,
+        incident.description,
+      );
+
+      if (categoryId) {
+        await this.incidents.update(id, { categoryId });
+        classified++;
+        results.push({ id, categoryId, status: "classified" });
+      } else {
+        failed++;
+        results.push({ id, categoryId: null, status: "failed" });
+      }
+    }
+
+    return { classified, failed, skipped, results };
   }
 
   async listAssignees(actor: Actor): Promise<PublicUser[]> {

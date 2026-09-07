@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { IncidentsTable } from "../components/IncidentsTable";
 import { Pagination } from "../components/Pagination";
 import type { AuthUser } from "../services/auth";
 import {
+  classifyIncidents,
   listAssignees,
   listIncidents,
   type AssigneeUser,
@@ -11,6 +12,10 @@ import {
   type PaginatedIncidents,
   type SortDirection,
 } from "../services/incidents";
+import {
+  listCategories,
+  type IncidentCategory,
+} from "../services/categories";
 
 type IncidentsPageProps = {
   user: AuthUser;
@@ -28,9 +33,15 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
+  const [categories, setCategories] = useState<IncidentCategory[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [classifying, setClassifying] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const canCreate = user.role === "CITIZEN" || user.role === "ADMIN";
   const isAdmin = user.role === "ADMIN";
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -41,7 +52,12 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, assigneeFilter]);
+    setSelectedIds(new Set());
+  }, [debouncedSearch, assigneeFilter, categoryFilter]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page, sortBy, sortDir]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -63,6 +79,22 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
 
   useEffect(() => {
     let cancelled = false;
+
+    void listCategories()
+      .then((data) => {
+        if (!cancelled) setCategories(data);
+      })
+      .catch(() => {
+        if (!cancelled) setCategories([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError(null);
 
@@ -73,6 +105,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
       sortDir,
       search: debouncedSearch || undefined,
       assigneeId: assigneeFilter || undefined,
+      categoryId: categoryFilter || undefined,
     })
       .then((data) => {
         if (!cancelled) {
@@ -94,7 +127,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [page, sortBy, sortDir, debouncedSearch, assigneeFilter]);
+  }, [page, sortBy, sortDir, debouncedSearch, assigneeFilter, categoryFilter, reloadKey]);
 
   function handleSort(field: IncidentSortField) {
     setPage(1);
@@ -104,6 +137,33 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
     }
     setSortBy(field);
     setSortDir("asc");
+  }
+
+  const handleSelectionChange = useCallback((ids: Set<string>) => {
+    setSelectedIds(ids);
+  }, []);
+
+  async function handleClassify() {
+    if (selectedIds.size === 0) return;
+    setClassifying(true);
+    setFeedback(null);
+
+    try {
+      const result = await classifyIncidents([...selectedIds]);
+      const parts: string[] = [];
+      if (result.classified > 0) parts.push(`${result.classified} clasificadas`);
+      if (result.failed > 0) parts.push(`${result.failed} sin clasificar`);
+      if (result.skipped > 0) parts.push(`${result.skipped} no encontradas`);
+      setFeedback(parts.join(", "));
+      setSelectedIds(new Set());
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : "Error al clasificar",
+      );
+    } finally {
+      setClassifying(false);
+    }
   }
 
   const incidents = result?.items ?? [];
@@ -154,6 +214,24 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
             className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
           />
         </div>
+        <div className="w-full sm:w-64">
+          <label htmlFor="incident-category-filter" className="sr-only">
+            Filtrar por categoría
+          </label>
+          <select
+            id="incident-category-filter"
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+          >
+            <option value="">Todas las categorías</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+        </div>
         {isAdmin && (
           <div className="w-full sm:w-64">
             <label htmlFor="incident-assignee-filter" className="sr-only">
@@ -177,6 +255,28 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
         )}
       </div>
 
+      {isAdmin && selectedIds.size > 0 && (
+        <div className="mb-4 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void handleClassify()}
+            disabled={classifying}
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+          >
+            {classifying
+              ? "Clasificando…"
+              : `Clasificar seleccionadas (${selectedIds.size})`}
+          </button>
+          {feedback && (
+            <span className="text-sm text-[var(--muted)]">{feedback}</span>
+          )}
+        </div>
+      )}
+
+      {feedback && selectedIds.size === 0 && (
+        <p className="mb-4 text-sm text-[var(--muted)]">{feedback}</p>
+      )}
+
       {error && (
         <p className="mb-4 text-sm text-[var(--bad)]" role="alert">
           {error}
@@ -196,6 +296,9 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
               sortDir={sortDir}
               onSort={handleSort}
               showAssigneeColumn={isAdmin}
+              selectable={isAdmin}
+              selectedIds={selectedIds}
+              onSelectionChange={handleSelectionChange}
             />
             <Pagination
               page={result?.page ?? page}

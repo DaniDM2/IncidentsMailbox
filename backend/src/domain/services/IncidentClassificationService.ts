@@ -7,6 +7,10 @@ export class IncidentClassificationService {
     private readonly categories: IncidentCategoryRepository,
   ) {}
 
+  isAvailable(): boolean {
+    return this.llm.isAvailable();
+  }
+
   async classify(title: string, description: string): Promise<string | null> {
     if (!this.llm.isAvailable()) {
       return null;

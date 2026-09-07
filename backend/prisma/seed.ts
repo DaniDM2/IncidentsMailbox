@@ -33,6 +33,99 @@ const categories = [
   { id: "seed-cat-other", slug: "other", name: "Otros" },
 ] as const;
 
+const unclassifiedMirandaIncidents = [
+  {
+    id: "seed-incident-miranda-01",
+    title: "Farola apagada en la plaza",
+    description:
+      "La farola del centro de la plaza no enciende desde hace una semana.",
+    address: "Plaza de la Picota, Miranda de Ebro",
+    latitude: 42.6872,
+    longitude: -2.9491,
+  },
+  {
+    id: "seed-incident-miranda-02",
+    title: "Bache en la calzada",
+    description:
+      "Hay un bache profundo que dificulta el paso de vehículos y peatones.",
+    address: "Calle Duques de Nájera 15, Miranda de Ebro",
+    latitude: 42.6868,
+    longitude: -2.9475,
+  },
+  {
+    id: "seed-incident-miranda-03",
+    title: "Contenedor roto",
+    description:
+      "La tapa del contenedor está rota y los residuos se caen al suelo.",
+    address: "Paseo de la Estación 8, Miranda de Ebro",
+    latitude: 42.6845,
+    longitude: -2.9432,
+  },
+  {
+    id: "seed-incident-miranda-04",
+    title: "Acera levantada",
+    description:
+      "Varias losas de la acera están levantadas y suponen un riesgo de caída.",
+    address: "Avenida de Logroño 42, Miranda de Ebro",
+    latitude: 42.6889,
+    longitude: -2.9388,
+  },
+  {
+    id: "seed-incident-miranda-05",
+    title: "Graffiti en fachada",
+    description:
+      "Han pintado grafitis en la fachada de un edificio municipal.",
+    address: "Calle San Vicente 3, Miranda de Ebro",
+    latitude: 42.6856,
+    longitude: -2.9502,
+  },
+  {
+    id: "seed-incident-miranda-06",
+    title: "Fuga de agua en la calle",
+    description:
+      "Se observa agua saliendo de una tapa de alcantarilla desde ayer.",
+    address: "Calle Santa Isabel 27, Miranda de Ebro",
+    latitude: 42.6875,
+    longitude: -2.951,
+  },
+  {
+    id: "seed-incident-miranda-07",
+    title: "Semáforo averiado",
+    description:
+      "El semáforo peatonal no cambia de color y obliga a cruzar con precaución.",
+    address: "Calle Obispo Nieto 12, Miranda de Ebro",
+    latitude: 42.6862,
+    longitude: -2.9488,
+  },
+  {
+    id: "seed-incident-miranda-08",
+    title: "Rama caída en la vía",
+    description:
+      "Una rama grande ha caído sobre la acera y bloquea parcialmente el paso.",
+    address: "Calle Ronda 45, Miranda de Ebro",
+    latitude: 42.6891,
+    longitude: -2.952,
+  },
+  {
+    id: "seed-incident-miranda-09",
+    title: "Banco del parque deteriorado",
+    description:
+      "Un banco del parque tiene la tabla rota y no se puede utilizar con seguridad.",
+    address: "Parque de La Picota, Miranda de Ebro",
+    latitude: 42.688,
+    longitude: -2.9495,
+  },
+  {
+    id: "seed-incident-miranda-10",
+    title: "Papelera desbordada",
+    description:
+      "La papelera está llena y los residuos se acumulan alrededor.",
+    address: "Calle Isaac Peral 6, Miranda de Ebro",
+    latitude: 42.685,
+    longitude: -2.9455,
+  },
+] as const;
+
 async function main() {
   const seededUsers: Record<string, string> = {};
 
@@ -128,6 +221,35 @@ async function main() {
       assigneeId: technicianId,
     },
   });
+
+  for (const incident of unclassifiedMirandaIncidents) {
+    await prisma.incident.upsert({
+      where: { id: incident.id },
+      update: {
+        title: incident.title,
+        description: incident.description,
+        address: incident.address,
+        latitude: incident.latitude,
+        longitude: incident.longitude,
+        status: IncidentStatus.OPEN,
+        categoryId: null,
+        reporterId: citizenId,
+        assigneeId: null,
+      },
+      create: {
+        id: incident.id,
+        title: incident.title,
+        description: incident.description,
+        address: incident.address,
+        latitude: incident.latitude,
+        longitude: incident.longitude,
+        status: IncidentStatus.OPEN,
+        categoryId: null,
+        reporterId: citizenId,
+        assigneeId: null,
+      },
+    });
+  }
 }
 
 main()

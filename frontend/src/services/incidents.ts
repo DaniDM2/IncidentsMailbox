@@ -170,6 +170,32 @@ export async function listAssignees(): Promise<AssigneeUser[]> {
   return response.json() as Promise<AssigneeUser[]>;
 }
 
+export type ClassifyResult = {
+  classified: number;
+  failed: number;
+  skipped: number;
+  results: Array<{
+    id: string;
+    categoryId: string | null;
+    status: "classified" | "failed" | "skipped";
+  }>;
+};
+
+export async function classifyIncidents(
+  incidentIds: string[],
+): Promise<ClassifyResult> {
+  const response = await fetch(`${apiBase}/incidents/classify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ incidentIds }),
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return response.json() as Promise<ClassifyResult>;
+}
+
 export async function uploadIncidentAttachment(
   incidentId: string,
   file: File,
