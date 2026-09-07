@@ -40,7 +40,8 @@ export type IncidentSortField =
   | "status"
   | "createdAt"
   | "category"
-  | "assignee";
+  | "assignee"
+  | "priority";
 export type SortDirection = "asc" | "desc";
 
 export type ListIncidentsParams = {

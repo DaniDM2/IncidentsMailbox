@@ -100,6 +100,27 @@ describe("InMemoryIncidentRepository list pagination", () => {
     expect(result.items.map((item) => item.title)).toEqual(["Alpha", "Zebra"]);
   });
 
+  it("sorts by priority ascending from low to critical", async () => {
+    const repo = new InMemoryIncidentRepository();
+    seedIncident(repo, baseIncident({ id: "i1", priority: "HIGH" }));
+    seedIncident(repo, baseIncident({ id: "i2", priority: "LOW" }));
+    seedIncident(repo, baseIncident({ id: "i3", priority: "CRITICAL" }));
+    seedIncident(repo, baseIncident({ id: "i4", priority: "MEDIUM" }));
+
+    const result = await repo.list({
+      sortBy: "priority",
+      sortDir: "asc",
+      pageSize: 10,
+    });
+
+    expect(result.items.map((item) => item.priority)).toEqual([
+      "LOW",
+      "MEDIUM",
+      "HIGH",
+      "CRITICAL",
+    ]);
+  });
+
   it("sorts by category name with nulls last", async () => {
     const repo = new InMemoryIncidentRepository();
     repo.registerCategoryName("cat-b", "B category");

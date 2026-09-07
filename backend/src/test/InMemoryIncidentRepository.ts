@@ -18,6 +18,13 @@ const DEFAULT_PAGE_SIZE = 10;
 const DEFAULT_SORT_BY: IncidentSortField = "createdAt";
 const DEFAULT_SORT_DIR: SortDirection = "desc";
 
+const PRIORITY_RANK: Record<IncidentPriority, number> = {
+  LOW: 0,
+  MEDIUM: 1,
+  HIGH: 2,
+  CRITICAL: 3,
+};
+
 export class InMemoryIncidentRepository implements IncidentRepository {
   private incidents = new Map<string, Incident>();
   private categoryNames = new Map<string, string>();
@@ -198,6 +205,9 @@ export class InMemoryIncidentRepository implements IncidentRepository {
         break;
       case "status":
         comparison = a.status.localeCompare(b.status);
+        break;
+      case "priority":
+        comparison = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
         break;
       case "createdAt":
         comparison = a.createdAt.getTime() - b.createdAt.getTime();

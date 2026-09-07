@@ -119,6 +119,8 @@ function buildOrderBy(
       return { title: sortDir };
     case "status":
       return { status: sortDir };
+    case "priority":
+      return { priority: sortDir };
     case "category":
       return { category: { name: sortDir } };
     case "assignee":

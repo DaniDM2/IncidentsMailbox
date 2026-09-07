@@ -10,7 +10,8 @@ export type IncidentSortField =
   | "status"
   | "createdAt"
   | "category"
-  | "assignee";
+  | "assignee"
+  | "priority";
 
 export type IncidentListItem = Incident & {
   categoryName: string | null;

@@ -29,9 +29,9 @@ function sortIndicator(
   field: IncidentSortField,
   sortBy: IncidentSortField,
   sortDir: SortDirection,
-): string {
-  if (field !== sortBy) return "";
-  return sortDir === "asc" ? " ▲" : " ▼";
+): string | null {
+  if (field !== sortBy) return null;
+  return sortDir === "asc" ? "▲" : "▼";
 }
 
 export function IncidentsTable({
@@ -50,7 +50,7 @@ export function IncidentsTable({
     { kind: "sort", field: "title", label: "Título" },
     { kind: "sort", field: "status", label: "Estado" },
     ...(showPriorityColumn
-      ? [{ kind: "static" as const, key: "priority", label: "Prioridad" }]
+      ? [{ kind: "sort" as const, field: "priority" as const, label: "Prioridad" }]
       : []),
     { kind: "sort", field: "category", label: "Categoría" },
     ...(showAssigneeColumn
@@ -100,28 +100,41 @@ export function IncidentsTable({
                 />
               </th>
             )}
-            {columns.map((column) =>
-              column.kind === "sort" ? (
+            {columns.map((column) => {
+              if (column.kind !== "sort") {
+                return (
+                  <th
+                    key={column.key}
+                    scope="col"
+                    className="px-4 py-3 font-semibold text-[var(--ink)]"
+                  >
+                    {column.label}
+                  </th>
+                );
+              }
+
+              const indicator = sortIndicator(column.field, sortBy, sortDir);
+
+              return (
                 <th key={column.field} scope="col" className="px-4 py-3">
                   <button
                     type="button"
                     onClick={() => onSort(column.field)}
-                    className="font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
+                    className="inline-flex items-center gap-1 text-left font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
                   >
-                    {column.label}
-                    {sortIndicator(column.field, sortBy, sortDir)}
+                    <span className="min-w-0">{column.label}</span>
+                    {indicator ? (
+                      <span
+                        className="shrink-0 text-xs leading-none"
+                        aria-hidden="true"
+                      >
+                        {indicator}
+                      </span>
+                    ) : null}
                   </button>
                 </th>
-              ) : (
-                <th
-                  key={column.key}
-                  scope="col"
-                  className="px-4 py-3 font-semibold text-[var(--ink)]"
-                >
-                  {column.label}
-                </th>
-              ),
-            )}
+              );
+            })}
           </tr>
         </thead>
         <tbody>

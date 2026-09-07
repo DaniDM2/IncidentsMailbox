@@ -8,11 +8,19 @@ import type { AuthUser, Role } from "../services/auth";
 import { logout } from "../services/auth";
 import {
   listIncidents,
+  type IncidentPriority,
   type IncidentSortField,
   type PublicIncident,
   type SortDirection,
 } from "../services/incidents";
 import { formatDate, isOpenIncident, isAssignedToUser } from "./incidentLabels";
+
+const PRIORITY_RANK: Record<IncidentPriority, number> = {
+  LOW: 0,
+  MEDIUM: 1,
+  HIGH: 2,
+  CRITICAL: 3,
+};
 
 function sortIncidents(
   incidents: PublicIncident[],
@@ -29,6 +37,12 @@ function sortIncidents(
       case "status":
         comparison = a.status.localeCompare(b.status);
         break;
+      case "priority": {
+        const aRank = a.priority ? PRIORITY_RANK[a.priority] : -1;
+        const bRank = b.priority ? PRIORITY_RANK[b.priority] : -1;
+        comparison = aRank - bRank;
+        break;
+      }
       case "createdAt":
         comparison =
           new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();

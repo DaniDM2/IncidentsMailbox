@@ -193,6 +193,51 @@ describe("IncidentsPage", () => {
     });
   });
 
+  it("requests sort by priority when priority header is clicked", async () => {
+    listIncidents.mockResolvedValue(
+      paginatedWithItems([
+        {
+          id: "i1",
+          title: "Alpha",
+          description: "d",
+          address: "a",
+          latitude: null,
+          longitude: null,
+          status: "OPEN",
+          priority: "HIGH",
+          categoryId: null,
+          categoryName: null,
+          reporterId: "citizen-1",
+          assigneeId: null,
+          assigneeName: null,
+          attachments: [],
+          createdAt: "2026-08-31T10:00:00.000Z",
+          updatedAt: "2026-08-31T10:00:00.000Z",
+        },
+      ]),
+    );
+
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={technician} />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("table");
+
+    fireEvent.click(screen.getByRole("button", { name: "Prioridad" }));
+
+    await waitFor(() => {
+      expect(listIncidents).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sortBy: "priority",
+          sortDir: "asc",
+          page: 1,
+        }),
+      );
+    });
+  });
+
   it("changes page from pagination controls", async () => {
     listIncidents.mockResolvedValue(
       paginatedWithItems(

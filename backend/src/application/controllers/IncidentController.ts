@@ -199,7 +199,14 @@ export class IncidentController {
 
   private parseSortBy(
     value: unknown,
-  ): "title" | "status" | "createdAt" | "category" | "assignee" | undefined {
+  ):
+    | "title"
+    | "status"
+    | "createdAt"
+    | "category"
+    | "assignee"
+    | "priority"
+    | undefined {
     if (value === undefined) return undefined;
     const raw = Array.isArray(value) ? value[0] : value;
     if (
@@ -207,7 +214,8 @@ export class IncidentController {
       raw === "status" ||
       raw === "createdAt" ||
       raw === "category" ||
-      raw === "assignee"
+      raw === "assignee" ||
+      raw === "priority"
     ) {
       return raw;
     }
