@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { IncidentClustersSection } from "../components/IncidentClustersSection";
 import { IncidentsTable } from "../components/IncidentsTable";
 import { Pagination } from "../components/Pagination";
 import type { AuthUser } from "../services/auth";
@@ -384,6 +385,10 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
           </>
         )}
       </section>
+
+      {isAdmin && (
+        <IncidentClustersSection selectedIncidentIds={[...selectedIds]} />
+      )}
     </main>
   );
 }

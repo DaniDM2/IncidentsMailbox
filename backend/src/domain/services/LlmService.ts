@@ -7,7 +7,11 @@ export type LlmInvokeOptions = {
   responseFormat?: "json_object";
 };
 
-export type LlmStructuredSchema = "incident_classification";
+export type LlmStructuredSchema =
+  | "incident_classification"
+  | "incident_clustering"
+  | "cluster_summary"
+  | "cluster_attachment";
 
 export interface LlmService {
   isAvailable(): boolean;

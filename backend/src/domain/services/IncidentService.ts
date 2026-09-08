@@ -28,6 +28,7 @@ import type { NotificationRepository } from "../repositories/NotificationReposit
 import type { UserRepository } from "../repositories/UserRepository.js";
 import type { FileStorage } from "./FileStorage.js";
 import { IncidentClassificationService } from "./IncidentClassificationService.js";
+import type { IncidentClusterService } from "./IncidentClusterService.js";
 
 const STATUSES: readonly IncidentStatus[] = [
   "OPEN",
@@ -131,6 +132,7 @@ export class IncidentService {
     private readonly notifications: NotificationRepository,
     private readonly categories: IncidentCategoryRepository,
     private readonly classification: IncidentClassificationService,
+    private readonly clusters: IncidentClusterService | null = null,
   ) {}
 
   async create(actor: Actor, data: CreateIncidentData): Promise<PublicIncident> {
@@ -221,6 +223,10 @@ export class IncidentService {
 
     if (assigneeId && assigneeId !== actor.userId) {
       await this.notifyAssignment(assigneeId, incident.id, title);
+    }
+
+    if (this.clusters) {
+      void this.clusters.tryAttachNewIncident(incident);
     }
 
     return this.toPublic(incident.id, actor);

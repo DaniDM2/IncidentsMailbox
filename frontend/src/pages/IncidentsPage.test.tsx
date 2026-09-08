@@ -6,10 +6,26 @@ import type { PaginatedIncidents } from "../services/incidents";
 
 const listIncidents = vi.fn();
 const listAssignees = vi.fn();
+const listClusters = vi.fn();
+const listCategories = vi.fn();
 
 vi.mock("../services/incidents", () => ({
   listIncidents: (...args: unknown[]) => listIncidents(...args),
   listAssignees: (...args: unknown[]) => listAssignees(...args),
+  classifyIncidents: vi.fn(),
+}));
+
+vi.mock("../services/categories", () => ({
+  listCategories: (...args: unknown[]) => listCategories(...args),
+}));
+
+vi.mock("../services/clusters", () => ({
+  listClusters: (...args: unknown[]) => listClusters(...args),
+  reclusterIncidents: vi.fn(),
+  pollClusterJob: vi.fn(),
+  addClusterMember: vi.fn(),
+  removeClusterMember: vi.fn(),
+  getClusterJob: vi.fn(),
 }));
 
 const citizen = {
@@ -54,6 +70,8 @@ describe("IncidentsPage", () => {
   beforeEach(() => {
     listIncidents.mockReset();
     listAssignees.mockReset();
+    listClusters.mockReset();
+    listCategories.mockReset();
     listIncidents.mockResolvedValue(emptyPaginated());
     listAssignees.mockResolvedValue([
       {
@@ -63,6 +81,8 @@ describe("IncidentsPage", () => {
         role: "TECHNICIAN",
       },
     ]);
+    listClusters.mockResolvedValue([]);
+    listCategories.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -92,6 +112,33 @@ describe("IncidentsPage", () => {
     expect(
       screen.queryByRole("link", { name: "Nueva incidencia" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows cluster summary section only for admin", async () => {
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={admin} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Resumen de grupos" }),
+    ).toBeInTheDocument();
+    expect(listClusters).toHaveBeenCalled();
+  });
+
+  it("hides cluster summary section for citizens", async () => {
+    render(
+      <MemoryRouter>
+        <IncidentsPage user={citizen} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("No hay incidencias.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Resumen de grupos" }),
+    ).not.toBeInTheDocument();
+    expect(listClusters).not.toHaveBeenCalled();
   });
 
   it("renders incidents in a table", async () => {

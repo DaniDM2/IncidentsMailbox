@@ -4,6 +4,7 @@ import express from "express";
 import multer from "multer";
 import { AuthController } from "../../application/controllers/AuthController.js";
 import { AiController } from "../../application/controllers/AiController.js";
+import { ClusterController } from "../../application/controllers/ClusterController.js";
 import { HealthController } from "../../application/controllers/HealthController.js";
 import { IncidentCategoryController } from "../../application/controllers/IncidentCategoryController.js";
 import { IncidentController } from "../../application/controllers/IncidentController.js";
@@ -13,8 +14,10 @@ import {
   createAuthMiddleware,
   requireAdmin,
 } from "../../application/middleware/authMiddleware.js";
+import type { ClusterJobRepository } from "../../domain/repositories/ClusterJobRepository.js";
 import type { IncidentAttachmentRepository } from "../../domain/repositories/IncidentAttachmentRepository.js";
 import type { IncidentCategoryRepository } from "../../domain/repositories/IncidentCategoryRepository.js";
+import type { IncidentClusterRepository } from "../../domain/repositories/IncidentClusterRepository.js";
 import type { IncidentRepository } from "../../domain/repositories/IncidentRepository.js";
 import type { NotificationRepository } from "../../domain/repositories/NotificationRepository.js";
 import type { UserRepository } from "../../domain/repositories/UserRepository.js";
@@ -24,14 +27,18 @@ import type { LlmService } from "../../domain/services/LlmService.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
 import { IncidentCategoryService } from "../../domain/services/IncidentCategoryService.js";
 import { IncidentClassificationService } from "../../domain/services/IncidentClassificationService.js";
+import { IncidentClusteringService } from "../../domain/services/IncidentClusteringService.js";
+import { IncidentClusterService } from "../../domain/services/IncidentClusterService.js";
 import { NotificationService } from "../../domain/services/NotificationService.js";
 import type { PasswordHasher } from "../../domain/services/PasswordHasher.js";
 import type { TokenService } from "../../domain/services/TokenService.js";
 import { UserService } from "../../domain/services/UserService.js";
 import { BcryptPasswordHasher } from "../auth/password.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
+import { PrismaClusterJobRepository } from "../database/PrismaClusterJobRepository.js";
 import { PrismaIncidentAttachmentRepository } from "../database/PrismaIncidentAttachmentRepository.js";
 import { PrismaIncidentCategoryRepository } from "../database/PrismaIncidentCategoryRepository.js";
+import { PrismaIncidentClusterRepository } from "../database/PrismaIncidentClusterRepository.js";
 import { PrismaIncidentRepository } from "../database/PrismaIncidentRepository.js";
 import { PrismaNotificationRepository } from "../database/PrismaNotificationRepository.js";
 import { PrismaUserRepository } from "../database/PrismaUserRepository.js";
@@ -47,10 +54,13 @@ export type AppDependencies = {
   incidentCategoryRepository?: IncidentCategoryRepository;
   incidentAttachmentRepository?: IncidentAttachmentRepository;
   notificationRepository?: NotificationRepository;
+  incidentClusterRepository?: IncidentClusterRepository;
+  clusterJobRepository?: ClusterJobRepository;
   fileStorage?: FileStorage;
   tokenService?: TokenService;
   passwordHasher?: PasswordHasher;
   llmService?: LlmService;
+  clusterJobRunner?: (work: () => Promise<void>) => void;
 };
 
 export function createApp(deps: AppDependencies = {}) {
@@ -66,6 +76,10 @@ export function createApp(deps: AppDependencies = {}) {
     new PrismaIncidentAttachmentRepository();
   const notificationRepository =
     deps.notificationRepository ?? new PrismaNotificationRepository();
+  const incidentClusterRepository =
+    deps.incidentClusterRepository ?? new PrismaIncidentClusterRepository();
+  const clusterJobRepository =
+    deps.clusterJobRepository ?? new PrismaClusterJobRepository();
   const fileStorage =
     deps.fileStorage ??
     new LocalFileStorage(process.env.UPLOAD_DIR ?? "uploads");
@@ -77,6 +91,14 @@ export function createApp(deps: AppDependencies = {}) {
   const incidentClassificationService = new IncidentClassificationService(
     llmService,
     incidentCategoryRepository,
+  );
+  const incidentClusteringService = new IncidentClusteringService(llmService);
+  const incidentClusterService = new IncidentClusterService(
+    incidentClusterRepository,
+    clusterJobRepository,
+    incidentRepository,
+    incidentClusteringService,
+    deps.clusterJobRunner,
   );
   const authService = new AuthService(
     userRepository,
@@ -92,6 +114,7 @@ export function createApp(deps: AppDependencies = {}) {
     notificationRepository,
     incidentCategoryRepository,
     incidentClassificationService,
+    incidentClusterService,
   );
   const incidentCategoryService = new IncidentCategoryService(
     incidentCategoryRepository,
@@ -103,6 +126,7 @@ export function createApp(deps: AppDependencies = {}) {
   const incidentCategoryController = new IncidentCategoryController(
     incidentCategoryService,
   );
+  const clusterController = new ClusterController(incidentClusterService);
   const notificationController = new NotificationController(notificationService);
   const aiController = new AiController(llmService, groqModel);
   const requireAuth = createAuthMiddleware(tokenService);
@@ -162,6 +186,31 @@ export function createApp(deps: AppDependencies = {}) {
   api.get("/categories", requireAuth, (req, res) => {
     void incidentCategoryController.list(req, res);
   });
+
+  api.get("/clusters", requireAuth, requireAdmin, (req, res) => {
+    void clusterController.list(req, res);
+  });
+
+  api.post("/clusters/recluster", requireAuth, requireAdmin, (req, res) => {
+    void clusterController.recluster(req, res);
+  });
+
+  api.get("/clusters/jobs/:id", requireAuth, requireAdmin, (req, res) => {
+    void clusterController.getJob(req, res);
+  });
+
+  api.post("/clusters/:id/members", requireAuth, requireAdmin, (req, res) => {
+    void clusterController.addMember(req, res);
+  });
+
+  api.delete(
+    "/clusters/:id/members/:incidentId",
+    requireAuth,
+    requireAdmin,
+    (req, res) => {
+      void clusterController.removeMember(req, res);
+    },
+  );
 
   api.post("/incidents/classify", requireAuth, requireAdmin, (req, res) => {
     void incidentController.classifyBulk(req, res);

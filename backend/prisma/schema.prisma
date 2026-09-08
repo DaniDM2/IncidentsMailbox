@@ -31,6 +31,13 @@ enum NotificationType {
   INCIDENT_ASSIGNED
 }
 
+enum ClusterJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id                 String         @id @default(cuid())
   email              String         @unique
@@ -70,8 +77,39 @@ model Incident {
   assignee    User?                @relation("AssignedIncidents", fields: [assigneeId], references: [id])
   attachments   IncidentAttachment[]
   notifications Notification[]
+  clusterMembers IncidentClusterMember[]
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
+}
+
+model IncidentCluster {
+  id        String                   @id @default(cuid())
+  summary   String?
+  createdAt DateTime                 @default(now())
+  updatedAt DateTime                 @updatedAt
+  members   IncidentClusterMember[]
+}
+
+model IncidentClusterMember {
+  clusterId  String
+  incidentId String
+  cluster    IncidentCluster @relation(fields: [clusterId], references: [id], onDelete: Cascade)
+  incident   Incident        @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@id([clusterId, incidentId])
+  @@index([incidentId])
+}
+
+model ClusterJob {
+  id          String           @id @default(cuid())
+  status      ClusterJobStatus @default(PENDING)
+  createdById String
+  incidentIds String[]
+  error       String?
+  resultJson  Json?
+  createdAt   DateTime         @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
 }
 
 model Notification {
