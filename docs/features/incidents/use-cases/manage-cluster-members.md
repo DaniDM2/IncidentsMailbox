@@ -1,31 +1,36 @@
 # Manage cluster members
 
 ## Goal
-An admin adds or removes open incidents from a cluster. Membership is many-to-many. Removing never deletes the summary; adding regenerates the summary only when the cluster has at least 5 open members.
+An admin adds or removes open incidents from a cluster on the incident detail page (and can still remove members from the clusters summary on the incidents list). Membership is many-to-many. Removing never deletes the summary; adding regenerates the summary only when the cluster has at least 5 open members.
 
 ## Flow
 ```mermaid
 sequenceDiagram
-  participant UI as IncidentClustersSection
+  participant Detail as IncidentDetailPage
+  participant List as IncidentClustersSection
   participant Add as POST /api/clusters/:id/members
   participant Rem as DELETE /api/clusters/:id/members/:incidentId
   participant Svc as IncidentClusterService
   participant LLM as IncidentClusteringService
   participant Repo as IncidentClusterRepository
 
-  UI->>Add: { incidentId }
+  Detail->>Add: { incidentId } from selected group
   Add->>Svc: addMember(actor, clusterId, incidentId)
   Svc->>Repo: addMember
   alt open members >= 5
     Svc->>LLM: generateSummary
     Svc->>Repo: update summary
   end
-  Svc-->>UI: PublicIncidentCluster
+  Svc-->>Detail: PublicIncidentCluster
 
-  UI->>Rem: incidentId
+  Detail->>Rem: Quitar del grupo
   Rem->>Svc: removeMember
   Note over Svc: summary kept even if count < 5
-  Svc-->>UI: PublicIncidentCluster
+  Svc-->>Detail: PublicIncidentCluster
+
+  List->>Rem: incidentId
+  Rem->>Svc: removeMember
+  Svc-->>List: PublicIncidentCluster
 ```
 
 ## Ports & adapters

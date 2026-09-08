@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  addClusterMember,
   listClusters,
   pollClusterJob,
   reclusterIncidents,
@@ -40,9 +39,6 @@ export function IncidentClustersSection({
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [reclustering, setReclustering] = useState(false);
-  const [addIncidentId, setAddIncidentId] = useState<Record<string, string>>(
-    {},
-  );
   const [busyClusterId, setBusyClusterId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -127,25 +123,6 @@ export function IncidentClustersSection({
     }
   }
 
-  async function handleAdd(clusterId: string) {
-    const incidentId = addIncidentId[clusterId]?.trim();
-    if (!incidentId) return;
-
-    setBusyClusterId(clusterId);
-    setFeedback(null);
-    try {
-      await addClusterMember(clusterId, incidentId);
-      setAddIncidentId((current) => ({ ...current, [clusterId]: "" }));
-      reload();
-    } catch (err) {
-      setFeedback(
-        err instanceof Error ? err.message : "No se pudo añadir la incidencia",
-      );
-    } finally {
-      setBusyClusterId(null);
-    }
-  }
-
   return (
     <section className="mt-12 flex flex-col gap-4" aria-labelledby="clusters-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -158,6 +135,8 @@ export function IncidentClustersSection({
           </h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
             Agrupaciones de incidencias abiertas relacionadas, asistidas por IA.
+            Para añadir una incidencia a un grupo, usa el detalle de la
+            incidencia.
           </p>
         </div>
         <button
@@ -231,36 +210,6 @@ export function IncidentClustersSection({
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 flex flex-wrap items-end gap-2">
-                <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-sm">
-                  <span className="text-[var(--muted)]">
-                    Añadir incidencia (id)
-                  </span>
-                  <input
-                    type="text"
-                    value={addIncidentId[cluster.id] ?? ""}
-                    onChange={(event) =>
-                      setAddIncidentId((current) => ({
-                        ...current,
-                        [cluster.id]: event.target.value,
-                      }))
-                    }
-                    placeholder="Identificador de incidencia"
-                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void handleAdd(cluster.id)}
-                  disabled={
-                    busyClusterId === cluster.id ||
-                    !(addIncidentId[cluster.id] ?? "").trim()
-                  }
-                  className="rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                >
-                  Añadir
-                </button>
-              </div>
             </li>
           ))}
         </ul>

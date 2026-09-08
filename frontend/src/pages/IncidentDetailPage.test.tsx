@@ -8,6 +8,9 @@ import { IncidentDetailPage } from "./IncidentDetailPage";
 const getIncident = vi.fn();
 const listAssignees = vi.fn();
 const listCategories = vi.fn();
+const listClusters = vi.fn();
+const addClusterMember = vi.fn();
+const removeClusterMember = vi.fn();
 const updateIncident = vi.fn();
 const uploadIncidentAttachment = vi.fn();
 const navigate = vi.fn();
@@ -23,6 +26,12 @@ vi.mock("../services/incidents", () => ({
 
 vi.mock("../services/categories", () => ({
   listCategories: (...args: unknown[]) => listCategories(...args),
+}));
+
+vi.mock("../services/clusters", () => ({
+  listClusters: (...args: unknown[]) => listClusters(...args),
+  addClusterMember: (...args: unknown[]) => addClusterMember(...args),
+  removeClusterMember: (...args: unknown[]) => removeClusterMember(...args),
 }));
 
 vi.mock("react-router-dom", async () => {
@@ -98,6 +107,9 @@ describe("IncidentDetailPage", () => {
     getIncident.mockReset();
     listAssignees.mockReset();
     listCategories.mockReset();
+    listClusters.mockReset();
+    addClusterMember.mockReset();
+    removeClusterMember.mockReset();
     updateIncident.mockReset();
     uploadIncidentAttachment.mockReset();
     navigate.mockReset();
@@ -114,6 +126,38 @@ describe("IncidentDetailPage", () => {
       { id: "cat-1", slug: "lighting", name: "Alumbrado público" },
       { id: "cat-2", slug: "parks", name: "Parques y jardines" },
     ]);
+    listClusters.mockResolvedValue([
+      {
+        id: "c1",
+        summary: "Baches en Calle Mayor",
+        memberCount: 5,
+        earliestCreatedAt: "2026-09-01T08:00:00.000Z",
+        latestCreatedAt: "2026-09-04T07:50:00.000Z",
+        members: [],
+        createdAt: "2026-09-07T10:00:00.000Z",
+        updatedAt: "2026-09-07T10:00:00.000Z",
+      },
+    ]);
+    addClusterMember.mockResolvedValue({
+      id: "c1",
+      summary: "Baches en Calle Mayor",
+      memberCount: 6,
+      earliestCreatedAt: "2026-09-01T08:00:00.000Z",
+      latestCreatedAt: "2026-09-04T07:50:00.000Z",
+      members: [{ id: "i1", title: "Farola rota", address: "Plaza 1", status: "OPEN", createdAt: incident.createdAt }],
+      createdAt: "2026-09-07T10:00:00.000Z",
+      updatedAt: "2026-09-07T10:00:00.000Z",
+    });
+    removeClusterMember.mockResolvedValue({
+      id: "c1",
+      summary: "Baches en Calle Mayor",
+      memberCount: 5,
+      earliestCreatedAt: "2026-09-01T08:00:00.000Z",
+      latestCreatedAt: "2026-09-04T07:50:00.000Z",
+      members: [],
+      createdAt: "2026-09-07T10:00:00.000Z",
+      updatedAt: "2026-09-07T10:00:00.000Z",
+    });
     updateIncident.mockResolvedValue({
       ...incident,
       status: "IN_PROGRESS",
@@ -365,5 +409,79 @@ describe("IncidentDetailPage", () => {
     expect(await screen.findByText("Farola rota")).toBeInTheDocument();
     expect(screen.queryByLabelText("Categoría")).not.toBeInTheDocument();
     expect(listCategories).not.toHaveBeenCalled();
+  });
+
+  it("lets admins add an open incident to a cluster from the detail page", async () => {
+    const user = userEvent.setup();
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Añadir a un grupo")).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText("Añadir a un grupo"),
+      "c1",
+    );
+    await user.click(screen.getByRole("button", { name: "Añadir al grupo" }));
+
+    await waitFor(() => {
+      expect(addClusterMember).toHaveBeenCalledWith("c1", "i1");
+    });
+  });
+
+  it("lets admins remove an incident from a cluster on the detail page", async () => {
+    const user = userEvent.setup();
+    listClusters.mockResolvedValue([
+      {
+        id: "c1",
+        summary: "Baches en Calle Mayor",
+        memberCount: 5,
+        earliestCreatedAt: "2026-09-01T08:00:00.000Z",
+        latestCreatedAt: "2026-09-04T07:50:00.000Z",
+        members: [
+          {
+            id: "i1",
+            title: "Farola rota",
+            address: "Plaza 1",
+            status: "OPEN",
+            createdAt: incident.createdAt,
+          },
+        ],
+        createdAt: "2026-09-07T10:00:00.000Z",
+        updatedAt: "2026-09-07T10:00:00.000Z",
+      },
+    ]);
+    renderPage(admin);
+
+    expect(await screen.findByText("Baches en Calle Mayor")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Quitar del grupo" }));
+
+    await waitFor(() => {
+      expect(removeClusterMember).toHaveBeenCalledWith("c1", "i1");
+    });
+  });
+
+  it("hides cluster join controls for technicians", async () => {
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Añadir a un grupo")).not.toBeInTheDocument();
+    expect(listClusters).not.toHaveBeenCalled();
+  });
+
+  it("hides cluster join select for resolved incidents", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "RESOLVED",
+    });
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Solo se pueden añadir incidencias abiertas o en curso a un grupo.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Añadir a un grupo")).not.toBeInTheDocument();
   });
 });

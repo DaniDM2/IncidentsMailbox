@@ -1,8 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { FormLabel } from "../components/FormLabel";
 import { useToast } from "../components/Toast";
 import type { AuthUser } from "../services/auth";
 import { listCategories, type IncidentCategory } from "../services/categories";
+import {
+  addClusterMember,
+  listClusters,
+  removeClusterMember,
+  type PublicIncidentCluster,
+} from "../services/clusters";
 import {
   deleteIncident,
   getIncident,
@@ -34,6 +41,12 @@ type IncidentDetailLocationState = {
   from?: "home";
 };
 
+function clusterOptionLabel(cluster: PublicIncidentCluster): string {
+  const base = cluster.summary?.trim() || "Grupo sin resumen";
+  const short = base.length > 80 ? `${base.slice(0, 77)}…` : base;
+  return `${short} (${cluster.memberCount})`;
+}
+
 export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const { id = "" } = useParams();
   const location = useLocation();
@@ -44,6 +57,12 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const [incident, setIncident] = useState<PublicIncident | null>(null);
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
   const [categories, setCategories] = useState<IncidentCategory[]>([]);
+  const [clusters, setClusters] = useState<PublicIncidentCluster[]>([]);
+  const [selectedClusterId, setSelectedClusterId] = useState("");
+  const [addingToCluster, setAddingToCluster] = useState(false);
+  const [removingFromClusterId, setRemovingFromClusterId] = useState<
+    string | null
+  >(null);
   const [status, setStatus] = useState<IncidentStatus>("OPEN");
   const [priority, setPriority] = useState<IncidentPriority>("MEDIUM");
   const [assigneeId, setAssigneeId] = useState("");
@@ -52,6 +71,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [clustersReloadKey, setClustersReloadKey] = useState(0);
   const { showSuccess } = useToast();
 
   useEffect(() => {
@@ -125,6 +145,24 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     };
   }, [isAdmin]);
 
+  useEffect(() => {
+    if (!isAdmin || !id) return;
+
+    let cancelled = false;
+
+    void listClusters()
+      .then((items) => {
+        if (!cancelled) setClusters(items);
+      })
+      .catch(() => {
+        if (!cancelled) setClusters([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, id, clustersReloadKey]);
+
   async function handleUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!id) return;
@@ -191,6 +229,45 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     }
   }
 
+  async function handleAddToCluster() {
+    if (!id || !selectedClusterId) return;
+
+    setAddingToCluster(true);
+    setError(null);
+
+    try {
+      await addClusterMember(selectedClusterId, id);
+      showSuccess("Incidencia añadida al grupo");
+      setSelectedClusterId("");
+      setClustersReloadKey((key) => key + 1);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo añadir al grupo",
+      );
+    } finally {
+      setAddingToCluster(false);
+    }
+  }
+
+  async function handleRemoveFromCluster(clusterId: string) {
+    if (!id) return;
+
+    setRemovingFromClusterId(clusterId);
+    setError(null);
+
+    try {
+      await removeClusterMember(clusterId, id);
+      showSuccess("Incidencia quitada del grupo");
+      setClustersReloadKey((key) => key + 1);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo quitar del grupo",
+      );
+    } finally {
+      setRemovingFromClusterId(null);
+    }
+  }
+
   const cameFromHome =
     (location.state as IncidentDetailLocationState | null)?.from === "home";
   const backPath = cameFromHome || user.role === "CITIZEN" ? "/" : "/incidents";
@@ -234,6 +311,21 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const showManageForm =
     incident !== null &&
     (isAdmin || canSelfAssign || (isTechnician && isAssignedToMe));
+  const canJoinCluster =
+    isAdmin &&
+    incident !== null &&
+    (incident.status === "OPEN" || incident.status === "IN_PROGRESS");
+  const availableClusters = canJoinCluster
+    ? clusters.filter(
+        (cluster) =>
+          !cluster.members.some((member) => member.id === incident.id),
+      )
+    : [];
+  const membershipClusters = incident
+    ? clusters.filter((cluster) =>
+        cluster.members.some((member) => member.id === incident.id),
+      )
+    : [];
 
   function handleAssigneeChange(nextAssigneeId: string) {
     setAssigneeId(nextAssigneeId);
@@ -320,6 +412,81 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
               </div>
             </dl>
           </section>
+
+          {isAdmin && (
+            <section className="mb-8">
+              <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
+                Grupos
+              </h2>
+              {membershipClusters.length > 0 && (
+                <ul className="mb-4 flex flex-col gap-2">
+                  {membershipClusters.map((cluster) => (
+                    <li
+                      key={cluster.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    >
+                      <span className="text-[var(--muted)]">
+                        {cluster.summary ?? "Grupo sin resumen"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveFromCluster(cluster.id)}
+                        disabled={removingFromClusterId === cluster.id}
+                        className="text-sm font-semibold text-[var(--accent)] hover:underline disabled:opacity-60"
+                      >
+                        {removingFromClusterId === cluster.id
+                          ? "Quitando…"
+                          : "Quitar del grupo"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canJoinCluster ? (
+                availableClusters.length === 0 ? (
+                  <p className="text-sm text-[var(--muted)]">
+                    {clusters.length === 0
+                      ? "No hay grupos todavía. Créalos desde el listado con «Reagrupar con IA»."
+                      : "Esta incidencia ya está en todos los grupos disponibles."}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="min-w-0 flex-1">
+                      <FormLabel label="Añadir a un grupo">
+                        <select
+                          value={selectedClusterId}
+                          onChange={(event) =>
+                            setSelectedClusterId(event.target.value)
+                          }
+                          className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+                        >
+                          <option value="">Selecciona un grupo</option>
+                          {availableClusters.map((cluster) => (
+                            <option key={cluster.id} value={cluster.id}>
+                              {clusterOptionLabel(cluster)}
+                            </option>
+                          ))}
+                        </select>
+                      </FormLabel>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleAddToCluster()}
+                      disabled={!selectedClusterId || addingToCluster}
+                      className="rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                    >
+                      {addingToCluster ? "Añadiendo…" : "Añadir al grupo"}
+                    </button>
+                  </div>
+                )
+              ) : (
+                <p className="text-sm text-[var(--muted)]">
+                  Solo se pueden añadir incidencias abiertas o en curso a un
+                  grupo.
+                </p>
+              )}
+            </section>
+          )}
 
           {showAttachments && (
             <section className="mb-8">
