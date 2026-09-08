@@ -49,7 +49,7 @@ export class IncidentClassificationService {
       .join("\n");
 
     try {
-      const raw = await this.llm.invoke(
+      const parsed = await this.llm.invokeStructured(
         [
           {
             role: "system",
@@ -58,8 +58,8 @@ export class IncidentClassificationService {
               'Reply with a JSON object only: {"categoryId":"...","priority":"..."}.',
               "The categoryId must be one of the ids from this list:",
               catalog,
-              "categoryName are in spanish, so you should classify the incident in the category that is most similar to the incident Title and Description.",       
-              'priority must be exactly one of: LOW, MEDIUM, HIGH, CRITICAL.',
+              "categoryName are in spanish, so you should classify the incident in the category that is most similar to the incident Title and Description.",
+              "priority must be exactly one of: LOW, MEDIUM, HIGH, CRITICAL.",
               "Choose priority from urgency/impact implied by the title and description.",
             ].join("\n"),
           },
@@ -68,13 +68,8 @@ export class IncidentClassificationService {
             content: `Title: ${title}\nDescription: ${description}`,
           },
         ],
-        { responseFormat: "json_object" },
+        "incident_classification",
       );
-
-      const parsed = JSON.parse(raw) as {
-        categoryId?: unknown;
-        priority?: unknown;
-      };
 
       const allowed = new Set(categories.map((category) => category.id));
       const categoryId =

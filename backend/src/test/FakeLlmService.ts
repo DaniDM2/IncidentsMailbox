@@ -2,6 +2,7 @@ import type {
   LlmInvokeOptions,
   LlmMessage,
   LlmService,
+  LlmStructuredSchema,
 } from "../domain/services/LlmService.js";
 
 export class FakeLlmService implements LlmService {
@@ -37,5 +38,23 @@ export class FakeLlmService implements LlmService {
       throw this.error;
     }
     return this.response;
+  }
+
+  async invokeStructured(
+    _messages: LlmMessage[],
+    _schema: LlmStructuredSchema,
+  ): Promise<Record<string, unknown>> {
+    if (this.error) {
+      throw this.error;
+    }
+    const parsed: unknown = JSON.parse(this.response);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      throw new Error("Expected a JSON object from LLM");
+    }
+    return parsed as Record<string, unknown>;
   }
 }

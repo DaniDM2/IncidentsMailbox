@@ -3,7 +3,9 @@ import type {
   LlmInvokeOptions,
   LlmMessage,
   LlmService,
+  LlmStructuredSchema,
 } from "../../domain/services/LlmService.js";
+import { resolveLlmStructuredSchema } from "./schemas/llmStructuredSchemas.js";
 
 export class LangChainGroqLlmService implements LlmService {
   private readonly model: ChatGroq;
@@ -41,5 +43,18 @@ export class LangChainGroqLlmService implements LlmService {
         .join("");
     }
     return String(response.content);
+  }
+
+  async invokeStructured(
+    messages: LlmMessage[],
+    schema: LlmStructuredSchema,
+  ): Promise<Record<string, unknown>> {
+    const zodSchema = resolveLlmStructuredSchema(schema);
+    const structured = this.model.withStructuredOutput(zodSchema, {
+      name: schema,
+      method: "jsonMode",
+    });
+    const result = await structured.invoke(messages);
+    return result as Record<string, unknown>;
   }
 }

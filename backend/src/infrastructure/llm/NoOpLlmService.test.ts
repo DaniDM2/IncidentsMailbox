@@ -14,4 +14,14 @@ describe("NoOpLlmService", () => {
       service.invoke([{ role: "user", content: "hello" }]),
     ).rejects.toBeInstanceOf(ServiceUnavailableError);
   });
+
+  it("throws ServiceUnavailableError on invokeStructured", async () => {
+    const service = new NoOpLlmService();
+    await expect(
+      service.invokeStructured(
+        [{ role: "user", content: "hello" }],
+        "incident_classification",
+      ),
+    ).rejects.toBeInstanceOf(ServiceUnavailableError);
+  });
 });
