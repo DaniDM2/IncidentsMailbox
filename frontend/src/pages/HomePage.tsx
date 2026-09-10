@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
+import { IncidentClustersSection } from "../components/IncidentClustersSection";
 import { IncidentsTable } from "../components/IncidentsTable";
 import { NotificationBell } from "../components/NotificationBell";
 import { IncidentPriorityBadge } from "../components/IncidentPriorityBadge";
@@ -154,7 +155,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
 
   return (
     <main
-      className={`mx-auto flex min-h-screen flex-col px-6 py-16 ${isCitizen ? "max-w-5xl" : "max-w-2xl"}`}
+      className={`mx-auto flex min-h-screen flex-col px-6 py-16 ${isCitizen ? "max-w-5xl" : isAdmin ? "max-w-3xl" : "max-w-2xl"}`}
     >
       <header className="mb-10 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -237,6 +238,12 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
             </ul>
           )}
         </section>
+      )}
+
+      {isAdmin && (
+        <div className="mb-10">
+          <IncidentClustersSection showReclusterAction={false} />
+        </div>
       )}
 
       <section>

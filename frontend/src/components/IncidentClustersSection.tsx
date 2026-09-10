@@ -9,7 +9,8 @@ import {
 } from "../services/clusters";
 
 type IncidentClustersSectionProps = {
-  selectedIncidentIds: string[];
+  selectedIncidentIds?: string[];
+  showReclusterAction?: boolean;
 };
 
 function formatDateRange(
@@ -32,7 +33,8 @@ function formatDateRange(
 }
 
 export function IncidentClustersSection({
-  selectedIncidentIds,
+  selectedIncidentIds = [],
+  showReclusterAction = true,
 }: IncidentClustersSectionProps) {
   const [clusters, setClusters] = useState<PublicIncidentCluster[]>([]);
   const [loading, setLoading] = useState(true);
@@ -124,7 +126,7 @@ export function IncidentClustersSection({
   }
 
   return (
-    <section className="mt-12 flex flex-col gap-4" aria-labelledby="clusters-heading">
+    <section className="mt-8 flex flex-col gap-4" aria-labelledby="clusters-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2
@@ -134,23 +136,25 @@ export function IncidentClustersSection({
             Resumen de grupos
           </h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Agrupaciones de incidencias abiertas relacionadas, asistidas por IA.
+            Agrupaciones de incidencias abiertas relacionadas.
             Para añadir una incidencia a un grupo, usa el detalle de la
             incidencia.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleRecluster()}
-          disabled={reclustering}
-          className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
-        >
-          {reclustering
-            ? "Reagrupando…"
-            : selectedIncidentIds.length > 0
-              ? `Reagrupar con IA (${selectedIncidentIds.length})`
-              : "Reagrupar con IA"}
-        </button>
+        {showReclusterAction && (
+          <button
+            type="button"
+            onClick={() => void handleRecluster()}
+            disabled={reclustering}
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+          >
+            {reclustering
+              ? "Reagrupando…"
+              : selectedIncidentIds.length > 0
+                ? `Reagrupar con IA (${selectedIncidentIds.length})`
+                : "Reagrupar con IA"}
+          </button>
+        )}
       </div>
 
       {feedback && (
@@ -166,8 +170,9 @@ export function IncidentClustersSection({
         <p className="text-[var(--muted)]">Cargando grupos…</p>
       ) : clusters.length === 0 ? (
         <p className="text-[var(--muted)]">
-          No hay grupos todavía. Usa «Reagrupar con IA» cuando haya al menos 5
-          reportes similares.
+          {showReclusterAction
+            ? "No hay grupos todavía. Usa «Reagrupar con IA» cuando haya al menos 5 reportes similares."
+            : "No hay grupos todavía."}
         </p>
       ) : (
         <ul className="flex flex-col gap-6">

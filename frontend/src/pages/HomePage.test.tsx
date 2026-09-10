@@ -6,6 +6,7 @@ import type { AuthUser } from "../services/auth";
 
 const listNotifications = vi.fn();
 const listIncidents = vi.fn();
+const listClusters = vi.fn();
 
 vi.mock("../services/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/auth")>();
@@ -21,6 +22,13 @@ vi.mock("../services/notifications", () => ({
 
 vi.mock("../services/incidents", () => ({
   listIncidents: (...args: unknown[]) => listIncidents(...args),
+}));
+
+vi.mock("../services/clusters", () => ({
+  listClusters: (...args: unknown[]) => listClusters(...args),
+  reclusterIncidents: vi.fn(),
+  pollClusterJob: vi.fn(),
+  removeClusterMember: vi.fn(),
 }));
 
 function renderHome(user: AuthUser) {
@@ -42,6 +50,8 @@ describe("HomePage", () => {
       page: 1,
       pageSize: 100,
     });
+    listClusters.mockReset();
+    listClusters.mockResolvedValue([]);
   });
 
   it("shows manage users link for admin", () => {
@@ -55,6 +65,74 @@ describe("HomePage", () => {
     expect(
       screen.getByRole("link", { name: /gestionar usuarios/i }),
     ).toHaveAttribute("href", "/admin/users");
+  });
+
+  it("shows cluster summary without recluster for admin", async () => {
+    listClusters.mockResolvedValue([
+      {
+        id: "c1",
+        summary: "Farolas apagadas en el centro",
+        memberCount: 1,
+        earliestCreatedAt: "2026-08-31T10:00:00.000Z",
+        latestCreatedAt: "2026-08-31T10:00:00.000Z",
+        members: [
+          {
+            id: "i1",
+            title: "Farola rota",
+            status: "OPEN",
+            createdAt: "2026-08-31T10:00:00.000Z",
+          },
+        ],
+        createdAt: "2026-08-31T12:00:00.000Z",
+        updatedAt: "2026-08-31T12:00:00.000Z",
+      },
+    ]);
+
+    renderHome({
+      id: "1",
+      email: "admin@mailbox.local",
+      name: "Admin",
+      role: "ADMIN",
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: /resumen de grupos/i }),
+    ).toBeInTheDocument();
+    expect(listClusters).toHaveBeenCalled();
+    expect(
+      screen.getByText(/farolas apagadas en el centro/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /reagrupar con ia/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides cluster summary for citizen", () => {
+    renderHome({
+      id: "2",
+      email: "ciudadano@mailbox.local",
+      name: "Ciudadano",
+      role: "CITIZEN",
+    });
+
+    expect(
+      screen.queryByRole("heading", { name: /resumen de grupos/i }),
+    ).not.toBeInTheDocument();
+    expect(listClusters).not.toHaveBeenCalled();
+  });
+
+  it("hides cluster summary for technician", () => {
+    renderHome({
+      id: "tech-1",
+      email: "tecnico@mailbox.local",
+      name: "Técnico",
+      role: "TECHNICIAN",
+    });
+
+    expect(
+      screen.queryByRole("heading", { name: /resumen de grupos/i }),
+    ).not.toBeInTheDocument();
+    expect(listClusters).not.toHaveBeenCalled();
   });
 
   it("shows open incidents and report link for citizen", async () => {
