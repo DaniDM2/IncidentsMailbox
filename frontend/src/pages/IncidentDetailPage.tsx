@@ -21,6 +21,7 @@ import {
   type IncidentStatus,
   type PublicIncident,
 } from "../services/incidents";
+import { IncidentMap } from "../components/IncidentMap";
 import { IncidentPriorityBadge } from "../components/IncidentPriorityBadge";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import {
@@ -388,7 +389,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                 <dt className="font-semibold text-[var(--ink)]">Dirección</dt>
                 <dd className="text-[var(--muted)]">{incident.address}</dd>
               </div>
-              {(incident.latitude !== null || incident.longitude !== null) && (
+              {incident.latitude !== null && incident.longitude !== null && (
                 <div>
                   <dt className="font-semibold text-[var(--ink)]">
                     Coordenadas
@@ -411,6 +412,25 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                 </dd>
               </div>
             </dl>
+            {incident.latitude !== null && incident.longitude !== null && (
+              <div className="mt-5">
+                <h3 className="mb-3 text-sm font-semibold text-[var(--ink)]">
+                  Ubicación
+                </h3>
+                <IncidentMap
+                  mode="view"
+                  markers={[
+                    {
+                      id: incident.id,
+                      title: incident.title,
+                      latitude: incident.latitude,
+                      longitude: incident.longitude,
+                    },
+                  ]}
+                  className="h-64 w-full rounded-md border border-[var(--border)]"
+                />
+              </div>
+            )}
           </section>
 
           {isAdmin && (

@@ -377,9 +377,9 @@ async function main() {
     update: {
       title: "Farola apagada",
       description: "La farola de la plaza lleva varios días sin funcionar.",
-      address: "Plaza Mayor 1, Madrid",
-      latitude: 40.4168,
-      longitude: -3.7038,
+      address: "Plaza de España 1, Miranda de Ebro",
+      latitude: 42.687,
+      longitude: -2.945,
       status: IncidentStatus.OPEN,
       priority: IncidentPriority.HIGH,
       categoryId: lightingCategoryId,
@@ -390,9 +390,9 @@ async function main() {
       id: "seed-incident-open",
       title: "Farola apagada",
       description: "La farola de la plaza lleva varios días sin funcionar.",
-      address: "Plaza Mayor 1, Madrid",
-      latitude: 40.4168,
-      longitude: -3.7038,
+      address: "Plaza de España 1, Miranda de Ebro",
+      latitude: 42.687,
+      longitude: -2.945,
       status: IncidentStatus.OPEN,
       priority: IncidentPriority.HIGH,
       categoryId: lightingCategoryId,
@@ -406,9 +406,9 @@ async function main() {
     update: {
       title: "Contenedor desbordado",
       description: "El contenedor de reciclaje está lleno y derrama residuos.",
-      address: "Calle del Sol 12, Madrid",
-      latitude: null,
-      longitude: null,
+      address: "Calle del Sol 12, Miranda de Ebro",
+      latitude: 42.6855,
+      longitude: -2.948,
       status: IncidentStatus.IN_PROGRESS,
       priority: IncidentPriority.MEDIUM,
       categoryId: wasteCategoryId,
@@ -419,9 +419,9 @@ async function main() {
       id: "seed-incident-assigned",
       title: "Contenedor desbordado",
       description: "El contenedor de reciclaje está lleno y derrama residuos.",
-      address: "Calle del Sol 12, Madrid",
-      latitude: null,
-      longitude: null,
+      address: "Calle del Sol 12, Miranda de Ebro",
+      latitude: 42.6855,
+      longitude: -2.948,
       status: IncidentStatus.IN_PROGRESS,
       priority: IncidentPriority.MEDIUM,
       categoryId: wasteCategoryId,
@@ -430,7 +430,49 @@ async function main() {
     },
   });
 
+  await prisma.incident.upsert({
+    where: { id: "seed-incident-no-coords" },
+    update: {
+      title: "Ruido nocturno en portal",
+      description: "Vecinos reportan ruido excesivo sin ubicación exacta.",
+      address: "Calle sin localizar, Miranda de Ebro",
+      latitude: null,
+      longitude: null,
+      status: IncidentStatus.OPEN,
+      priority: IncidentPriority.LOW,
+      categoryId: null,
+      reporterId: citizenId,
+      assigneeId: null,
+    },
+    create: {
+      id: "seed-incident-no-coords",
+      title: "Ruido nocturno en portal",
+      description: "Vecinos reportan ruido excesivo sin ubicación exacta.",
+      address: "Calle sin localizar, Miranda de Ebro",
+      latitude: null,
+      longitude: null,
+      status: IncidentStatus.OPEN,
+      priority: IncidentPriority.LOW,
+      categoryId: null,
+      reporterId: citizenId,
+      assigneeId: null,
+    },
+  });
+
+  const technicianAssignedIds = new Set([
+    "seed-incident-miranda-01",
+    "seed-incident-miranda-02",
+    "seed-incident-miranda-03",
+  ]);
+
   for (const incident of unclassifiedMirandaIncidents) {
+    const assigneeId = technicianAssignedIds.has(incident.id)
+      ? technicianId
+      : null;
+    const status = assigneeId
+      ? IncidentStatus.IN_PROGRESS
+      : IncidentStatus.OPEN;
+
     await prisma.incident.upsert({
       where: { id: incident.id },
       update: {
@@ -439,11 +481,11 @@ async function main() {
         address: incident.address,
         latitude: incident.latitude,
         longitude: incident.longitude,
-        status: IncidentStatus.OPEN,
+        status,
         priority: IncidentPriority.MEDIUM,
         categoryId: null,
         reporterId: citizenId,
-        assigneeId: null,
+        assigneeId,
       },
       create: {
         id: incident.id,
@@ -452,11 +494,11 @@ async function main() {
         address: incident.address,
         latitude: incident.latitude,
         longitude: incident.longitude,
-        status: IncidentStatus.OPEN,
+        status,
         priority: IncidentPriority.MEDIUM,
         categoryId: null,
         reporterId: citizenId,
-        assigneeId: null,
+        assigneeId,
       },
     });
   }

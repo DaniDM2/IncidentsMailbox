@@ -15,6 +15,7 @@ import {
   ServiceUnavailableError,
   ValidationError,
 } from "../errors.js";
+import { isWithinMirandaBounds } from "../mirandaBounds.js";
 import { toPublicUser, type PublicUser, type Role } from "../entities/User.js";
 import type { IncidentAttachmentRepository } from "../repositories/IncidentAttachmentRepository.js";
 import type { IncidentCategoryRepository } from "../repositories/IncidentCategoryRepository.js";
@@ -117,9 +118,25 @@ function validateCoordinates(
   if (hasLat !== hasLng) {
     throw new ValidationError("Latitude and longitude must both be provided");
   }
+  if (!hasLat || !hasLng) {
+    return { latitude: null, longitude: null };
+  }
+
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    throw new ValidationError("Latitude and longitude must be finite numbers");
+  }
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new ValidationError("Latitude or longitude out of valid geographic range");
+  }
+  if (!isWithinMirandaBounds(latitude, longitude)) {
+    throw new ValidationError(
+      "Coordinates must be within Miranda de Ebro bounds",
+    );
+  }
+
   return {
-    latitude: hasLat ? latitude! : null,
-    longitude: hasLng ? longitude! : null,
+    latitude,
+    longitude,
   };
 }
 

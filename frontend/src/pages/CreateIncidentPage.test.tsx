@@ -22,6 +22,21 @@ vi.mock("../services/users", () => ({
   listUsers: (...args: unknown[]) => listUsers(...args),
 }));
 
+vi.mock("../components/IncidentMap", () => ({
+  IncidentMap: ({
+    onPick,
+  }: {
+    onPick?: (latitude: number, longitude: number) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => onPick?.(42.687, -2.945)}
+    >
+      Simular clic en mapa
+    </button>
+  ),
+}));
+
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual("react-router-dom");
   return {
@@ -124,5 +139,61 @@ describe("CreateIncidentPage", () => {
     expect(
       screen.getByRole("link", { name: /volver al inicio/i }),
     ).toHaveAttribute("href", "/");
+  });
+
+  it("fills latitude and longitude when picking on the map", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CreateIncidentPage user={citizen} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText(/título/i), "Farola rota");
+    await user.type(screen.getByLabelText(/descripción/i), "No enciende");
+    await user.type(screen.getByLabelText(/dirección/i), "Plaza 1");
+    await user.click(screen.getByRole("button", { name: /simular clic en mapa/i }));
+    await user.click(
+      screen.getByRole("button", { name: "Crear incidencia" }),
+    );
+
+    await waitFor(() => {
+      expect(createIncident).toHaveBeenCalledWith({
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Plaza 1",
+        latitude: 42.687,
+        longitude: -2.945,
+      });
+    });
+  });
+
+  it("rejects coordinates outside Miranda bounds", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CreateIncidentPage user={citizen} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText(/título/i), "Farola rota");
+    await user.type(screen.getByLabelText(/descripción/i), "No enciende");
+    await user.type(screen.getByLabelText(/dirección/i), "Plaza 1");
+    await user.type(screen.getByLabelText(/latitud/i), "40.4168");
+    await user.type(screen.getByLabelText(/longitud/i), "-3.7038");
+    await user.click(
+      screen.getByRole("button", { name: "Crear incidencia" }),
+    );
+
+    expect(
+      await screen.findByRole("alert"),
+    ).toHaveTextContent(/miranda de ebro/i);
+    expect(createIncident).not.toHaveBeenCalled();
   });
 });

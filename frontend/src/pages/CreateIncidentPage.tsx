@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { FormLabel } from "../components/FormLabel";
+import { IncidentMap } from "../components/IncidentMap";
 import { useToast } from "../components/Toast";
 import type { AuthUser } from "../services/auth";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../services/incidents";
 import { listUsers, type ManagedUser } from "../services/users";
 import { validateAttachmentFile } from "./incidentAttachments";
+import { isWithinMirandaBounds } from "./mirandaMap";
 
 type CreateIncidentPageProps = {
   user: AuthUser;
@@ -93,6 +95,23 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
       setError("Latitud y longitud deben indicarse juntas o dejarse vacías");
       setSubmitting(false);
       return;
+    }
+
+    if (hasLat && hasLng) {
+      const lat = Number(latitude);
+      const lng = Number(longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        setError("Latitud y longitud deben ser números válidos");
+        setSubmitting(false);
+        return;
+      }
+      if (!isWithinMirandaBounds(lat, lng)) {
+        setError(
+          "Las coordenadas deben estar dentro del término de Miranda de Ebro",
+        );
+        setSubmitting(false);
+        return;
+      }
     }
 
     for (const file of photos) {
@@ -180,16 +199,39 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
           />
         </FormLabel>
-        <FormLabel label="Dirección" required>
-          <input
-            required
-            value={form.address}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, address: e.target.value }))
+
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold text-[var(--ink)]">
+            Ubicación en el mapa{" "}
+            <span className="font-normal text-[var(--muted)]">(opcional)</span>
+          </p>
+          <p className="text-sm text-[var(--muted)]">
+            Haz clic en el mapa para indicar el punto. Se rellenarán latitud y
+            longitud automáticamente.
+          </p>
+          <IncidentMap
+            mode="pick"
+            selected={
+              form.latitude !== "" &&
+              form.longitude !== "" &&
+              Number.isFinite(Number(form.latitude)) &&
+              Number.isFinite(Number(form.longitude))
+                ? {
+                    latitude: Number(form.latitude),
+                    longitude: Number(form.longitude),
+                  }
+                : null
             }
-            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+            onPick={(latitude, longitude) =>
+              setForm((f) => ({
+                ...f,
+                latitude: String(latitude),
+                longitude: String(longitude),
+              }))
+            }
           />
-        </FormLabel>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <FormLabel label="Latitud (opcional)">
             <input
@@ -214,6 +256,17 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             />
           </FormLabel>
         </div>
+
+        <FormLabel label="Dirección" required>
+          <input
+            required
+            value={form.address}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, address: e.target.value }))
+            }
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+          />
+        </FormLabel>
 
         <div className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
           <label htmlFor="incident-photos">Fotos (opcional)</label>

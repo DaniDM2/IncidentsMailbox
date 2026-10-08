@@ -34,6 +34,20 @@ vi.mock("../services/clusters", () => ({
   removeClusterMember: (...args: unknown[]) => removeClusterMember(...args),
 }));
 
+vi.mock("../components/IncidentMap", () => ({
+  IncidentMap: ({
+    markers,
+  }: {
+    markers: { id: string; title: string }[];
+  }) => (
+    <div data-testid="incident-map">
+      {markers.map((marker) => (
+        <span key={marker.id}>{marker.title}</span>
+      ))}
+    </div>
+  ),
+}));
+
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual("react-router-dom");
   return {
@@ -356,6 +370,18 @@ describe("IncidentDetailPage", () => {
     ).toHaveAttribute("href", "/");
   });
 
+  it("links back to home for admins when opened from the home map", async () => {
+    renderPage(admin, {
+      pathname: "/incidents/i1",
+      state: { from: "home" },
+    });
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /volver al inicio/i }),
+    ).toHaveAttribute("href", "/");
+  });
+
   it("links back to incidents list for technicians by default", async () => {
     renderPage(technician);
 
@@ -483,5 +509,26 @@ describe("IncidentDetailPage", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Añadir a un grupo")).not.toBeInTheDocument();
+  });
+
+  it("shows the map when the incident has coordinates", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      latitude: 42.687,
+      longitude: -2.945,
+    });
+    renderPage(citizen);
+
+    expect(await screen.findByTestId("incident-map")).toBeInTheDocument();
+    expect(screen.getByText("Ubicación")).toBeInTheDocument();
+    expect(screen.getByText("42.687, -2.945")).toBeInTheDocument();
+  });
+
+  it("hides the map when the incident has no coordinates", async () => {
+    renderPage(citizen);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.queryByTestId("incident-map")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ubicación")).not.toBeInTheDocument();
   });
 });

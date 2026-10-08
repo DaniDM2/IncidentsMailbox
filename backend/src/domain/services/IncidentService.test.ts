@@ -542,6 +542,75 @@ describe("IncidentService", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it("creates an incident with Miranda coordinates", async () => {
+    const { service } = setup();
+
+    const created = await service.create(
+      { userId: "citizen-1", role: "CITIZEN" },
+      {
+        title: "Farola",
+        description: "No enciende",
+        address: "Plaza de España, Miranda de Ebro",
+        latitude: 42.687,
+        longitude: -2.945,
+      },
+    );
+
+    expect(created.latitude).toBe(42.687);
+    expect(created.longitude).toBe(-2.945);
+  });
+
+  it("rejects coordinates outside Miranda bounds", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.create(
+        { userId: "citizen-1", role: "CITIZEN" },
+        {
+          title: "X",
+          description: "Y",
+          address: "Z",
+          latitude: 40.4168,
+          longitude: -3.7038,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("rejects non-finite coordinates", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.create(
+        { userId: "citizen-1", role: "CITIZEN" },
+        {
+          title: "X",
+          description: "Y",
+          address: "Z",
+          latitude: Number.NaN,
+          longitude: -2.945,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("rejects coordinates outside geographic range", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.create(
+        { userId: "citizen-1", role: "CITIZEN" },
+        {
+          title: "X",
+          description: "Y",
+          address: "Z",
+          latitude: 91,
+          longitude: -2.945,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it("creates a notification when assignee changes on update", async () => {
     const { service, incidents, notifications } = setup();
     const now = new Date();
