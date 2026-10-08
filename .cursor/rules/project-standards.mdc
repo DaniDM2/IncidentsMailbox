@@ -7,9 +7,12 @@ alwaysApply: true
 ## Tests
 
 - TDD: failing test → minimal code → refactor. All layers; do not implement first then test.
-- Own package + `npm test` (Vitest). Deterministic; cover success and failure paths.
+- Own package + Vitest. Deterministic; cover success and failure paths.
 - Domain: in-memory fakes. HTTP: app integration (e.g. supertest). Frontend: Testing Library.
-- Curl / Invoke-RestMethod smoke checks do not replace tests. Run `npm test` before claiming done.
+- Curl / Invoke-RestMethod smoke checks do not replace tests.
+- **While implementing:** run only touched/new tests in the affected package, e.g. `npx vitest run path/to/Foo.test.ts` or a narrow pattern. Do not run the full suite on every micro-step.
+- **Before claiming done / PR ready:** run full `npm test` in each modified package (`backend` and/or `frontend`).
+- Full suite on merge to `main`/`develop` is enforced by CI, not by repeating it in every agent step.
 
 ## Clean code
 
