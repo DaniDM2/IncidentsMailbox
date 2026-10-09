@@ -9,6 +9,8 @@ const createIncident = vi.fn();
 const uploadIncidentAttachment = vi.fn();
 const listAssignees = vi.fn();
 const listUsers = vi.fn();
+const reverseGeocode = vi.fn();
+const searchAddresses = vi.fn();
 const navigate = vi.fn();
 
 vi.mock("../services/incidents", () => ({
@@ -20,6 +22,11 @@ vi.mock("../services/incidents", () => ({
 
 vi.mock("../services/users", () => ({
   listUsers: (...args: unknown[]) => listUsers(...args),
+}));
+
+vi.mock("../services/geocode", () => ({
+  reverseGeocode: (...args: unknown[]) => reverseGeocode(...args),
+  searchAddresses: (...args: unknown[]) => searchAddresses(...args),
 }));
 
 vi.mock("../components/IncidentMap", () => ({
@@ -52,10 +59,19 @@ const citizen = {
   role: "CITIZEN" as const,
 };
 
+const admin = {
+  id: "admin-1",
+  email: "admin@mailbox.local",
+  name: "Admin",
+  role: "ADMIN" as const,
+};
+
 describe("CreateIncidentPage", () => {
   beforeEach(() => {
     createIncident.mockReset();
     uploadIncidentAttachment.mockReset();
+    reverseGeocode.mockReset();
+    searchAddresses.mockReset();
     navigate.mockReset();
     createIncident.mockResolvedValue({ id: "i1" });
     uploadIncidentAttachment.mockResolvedValue({
@@ -64,6 +80,40 @@ describe("CreateIncidentPage", () => {
       mimeType: "image/jpeg",
       url: "/api/incidents/i1/attachments/a1",
     });
+    reverseGeocode.mockResolvedValue({
+      label: "Calle Mayor 12, Miranda de Ebro",
+      latitude: 42.687,
+      longitude: -2.945,
+    });
+    searchAddresses.mockResolvedValue([]);
+    listUsers.mockResolvedValue([]);
+    listAssignees.mockResolvedValue([]);
+  });
+
+  it("hides latitude and longitude fields for citizens", () => {
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CreateIncidentPage user={citizen} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByLabelText(/latitud/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/longitud/i)).not.toBeInTheDocument();
+  });
+
+  it("shows latitude and longitude fields for admins", async () => {
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CreateIncidentPage user={admin} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByLabelText(/latitud/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/longitud/i)).toBeInTheDocument();
   });
 
   it("submits a new incident", async () => {
@@ -141,7 +191,7 @@ describe("CreateIncidentPage", () => {
     ).toHaveAttribute("href", "/");
   });
 
-  it("fills latitude and longitude when picking on the map", async () => {
+  it("fills latitude and longitude when picking on the map without overwriting address", async () => {
     const user = userEvent.setup();
 
     render(
@@ -160,6 +210,7 @@ describe("CreateIncidentPage", () => {
       screen.getByRole("button", { name: "Crear incidencia" }),
     );
 
+    expect(reverseGeocode).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(createIncident).toHaveBeenCalledWith({
         title: "Farola rota",
@@ -171,7 +222,7 @@ describe("CreateIncidentPage", () => {
     });
   });
 
-  it("rejects coordinates outside Miranda bounds", async () => {
+  it("fills address from reverse geocode when map is picked and address is empty", async () => {
     const user = userEvent.setup();
 
     render(
@@ -183,6 +234,96 @@ describe("CreateIncidentPage", () => {
     );
 
     await user.type(screen.getByLabelText(/título/i), "Farola rota");
+    await user.type(screen.getByLabelText(/descripción/i), "No enciende");
+    await user.click(screen.getByRole("button", { name: /simular clic en mapa/i }));
+
+    await waitFor(() => {
+      expect(reverseGeocode).toHaveBeenCalledWith(
+        42.687,
+        -2.945,
+        expect.any(AbortSignal),
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("combobox")).toHaveValue(
+        "Calle Mayor 12, Miranda de Ebro",
+      );
+    });
+
+    expect(searchAddresses).not.toHaveBeenCalled();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Crear incidencia" }),
+    );
+
+    await waitFor(() => {
+      expect(createIncident).toHaveBeenCalledWith({
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Calle Mayor 12, Miranda de Ebro",
+        latitude: 42.687,
+        longitude: -2.945,
+      });
+    });
+  });
+
+  it("clears the map pin and the address", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CreateIncidentPage user={citizen} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText(/título/i), "Farola rota");
+    await user.type(screen.getByLabelText(/descripción/i), "No enciende");
+    await user.type(screen.getByLabelText(/dirección/i), "Plaza 1");
+    await user.click(screen.getByRole("button", { name: /simular clic en mapa/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /quitar ubicación/i }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /quitar ubicación/i }));
+
+    expect(
+      screen.queryByRole("button", { name: /quitar ubicación/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveValue("");
+
+    await user.type(screen.getByLabelText(/dirección/i), "Plaza 2");
+    await user.click(
+      screen.getByRole("button", { name: "Crear incidencia" }),
+    );
+
+    await waitFor(() => {
+      expect(createIncident).toHaveBeenCalledWith({
+        title: "Farola rota",
+        description: "No enciende",
+        address: "Plaza 2",
+        latitude: null,
+        longitude: null,
+      });
+    });
+  });
+
+  it("rejects coordinates outside Miranda bounds for admins", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CreateIncidentPage user={admin} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    await user.type(await screen.findByLabelText(/título/i), "Farola rota");
     await user.type(screen.getByLabelText(/descripción/i), "No enciende");
     await user.type(screen.getByLabelText(/dirección/i), "Plaza 1");
     await user.type(screen.getByLabelText(/latitud/i), "40.4168");

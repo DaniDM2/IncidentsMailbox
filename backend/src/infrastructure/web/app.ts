@@ -5,6 +5,7 @@ import multer from "multer";
 import { AuthController } from "../../application/controllers/AuthController.js";
 import { AiController } from "../../application/controllers/AiController.js";
 import { ClusterController } from "../../application/controllers/ClusterController.js";
+import { GeocodeController } from "../../application/controllers/GeocodeController.js";
 import { HealthController } from "../../application/controllers/HealthController.js";
 import { IncidentCategoryController } from "../../application/controllers/IncidentCategoryController.js";
 import { IncidentController } from "../../application/controllers/IncidentController.js";
@@ -23,6 +24,7 @@ import type { NotificationRepository } from "../../domain/repositories/Notificat
 import type { UserRepository } from "../../domain/repositories/UserRepository.js";
 import { AuthService } from "../../domain/services/AuthService.js";
 import type { FileStorage } from "../../domain/services/FileStorage.js";
+import type { GeocodingService } from "../../domain/services/GeocodingService.js";
 import type { LlmService } from "../../domain/services/LlmService.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
 import { IncidentCategoryService } from "../../domain/services/IncidentCategoryService.js";
@@ -47,6 +49,7 @@ import {
   createLlmService,
   DEFAULT_GROQ_MODEL,
 } from "../llm/createLlmService.js";
+import { createGeocodingService } from "../geocoding/createGeocodingService.js";
 
 export type AppDependencies = {
   userRepository?: UserRepository;
@@ -60,6 +63,7 @@ export type AppDependencies = {
   tokenService?: TokenService;
   passwordHasher?: PasswordHasher;
   llmService?: LlmService;
+  geocodingService?: GeocodingService;
   clusterJobRunner?: (work: () => Promise<void>) => void;
 };
 
@@ -88,6 +92,7 @@ export function createApp(deps: AppDependencies = {}) {
   const passwordHasher = deps.passwordHasher ?? new BcryptPasswordHasher();
   const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
   const llmService = deps.llmService ?? createLlmService();
+  const geocodingService = deps.geocodingService ?? createGeocodingService();
   const incidentClassificationService = new IncidentClassificationService(
     llmService,
     incidentCategoryRepository,
@@ -129,6 +134,7 @@ export function createApp(deps: AppDependencies = {}) {
   const clusterController = new ClusterController(incidentClusterService);
   const notificationController = new NotificationController(notificationService);
   const aiController = new AiController(llmService, groqModel);
+  const geocodeController = new GeocodeController(geocodingService);
   const requireAuth = createAuthMiddleware(tokenService);
   const healthController = new HealthController();
   const upload = multer({
@@ -185,6 +191,14 @@ export function createApp(deps: AppDependencies = {}) {
 
   api.get("/categories", requireAuth, (req, res) => {
     void incidentCategoryController.list(req, res);
+  });
+
+  api.get("/geocode/reverse", requireAuth, (req, res) => {
+    void geocodeController.reverse(req, res);
+  });
+
+  api.get("/geocode/search", requireAuth, (req, res) => {
+    void geocodeController.search(req, res);
   });
 
   api.get("/clusters", requireAuth, requireAdmin, (req, res) => {

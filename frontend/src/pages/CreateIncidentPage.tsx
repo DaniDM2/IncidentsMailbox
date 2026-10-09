@@ -1,9 +1,17 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import { AddressAutocomplete } from "../components/AddressAutocomplete";
 import { FormLabel } from "../components/FormLabel";
 import { IncidentMap } from "../components/IncidentMap";
 import { useToast } from "../components/Toast";
 import type { AuthUser } from "../services/auth";
+import { reverseGeocode, type GeocodedAddress } from "../services/geocode";
 import {
   createIncident,
   listAssignees,
@@ -48,7 +56,14 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   const [photos, setPhotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reverseAbortRef = useRef<AbortController | null>(null);
   const { showSuccess } = useToast();
+
+  useEffect(() => {
+    return () => {
+      reverseAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -156,6 +171,66 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
     setPhotos(selected ? Array.from(selected) : []);
   }
 
+  function handleAddressSelect(suggestion: GeocodedAddress) {
+    setForm((f) => ({
+      ...f,
+      address: suggestion.label,
+      latitude: String(suggestion.latitude),
+      longitude: String(suggestion.longitude),
+    }));
+  }
+
+  function handleClearPin() {
+    reverseAbortRef.current?.abort();
+    setForm((f) => ({
+      ...f,
+      address: "",
+      latitude: "",
+      longitude: "",
+    }));
+  }
+
+  const hasMapPin =
+    form.latitude.trim() !== "" &&
+    form.longitude.trim() !== "" &&
+    Number.isFinite(Number(form.latitude)) &&
+    Number.isFinite(Number(form.longitude));
+
+  function handleMapPick(latitude: number, longitude: number) {
+    const shouldFillAddress = form.address.trim() === "";
+
+    setForm((f) => ({
+      ...f,
+      latitude: String(latitude),
+      longitude: String(longitude),
+    }));
+
+    if (!shouldFillAddress) {
+      return;
+    }
+
+    reverseAbortRef.current?.abort();
+    const controller = new AbortController();
+    reverseAbortRef.current = controller;
+
+    void reverseGeocode(latitude, longitude, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted || !result) return;
+        setForm((current) => {
+          if (current.address.trim() !== "") {
+            return current;
+          }
+          return { ...current, address: result.label };
+        });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+      });
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
@@ -206,8 +281,8 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
             <span className="font-normal text-[var(--muted)]">(opcional)</span>
           </p>
           <p className="text-sm text-[var(--muted)]">
-            Haz clic en el mapa para indicar el punto. Se rellenarán latitud y
-            longitud automáticamente.
+            Haz clic en el mapa para indicar el punto. Si la dirección está
+            vacía, se rellenará automáticamente desde el mapa.
           </p>
           <IncidentMap
             mode="pick"
@@ -222,51 +297,58 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
                   }
                 : null
             }
-            onPick={(latitude, longitude) =>
-              setForm((f) => ({
-                ...f,
-                latitude: String(latitude),
-                longitude: String(longitude),
-              }))
-            }
+            onPick={handleMapPick}
           />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormLabel label="Latitud (opcional)">
-            <input
-              type="number"
-              step="any"
-              value={form.latitude}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, latitude: e.target.value }))
-              }
-              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
-            />
-          </FormLabel>
-          <FormLabel label="Longitud (opcional)">
-            <input
-              type="number"
-              step="any"
-              value={form.longitude}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, longitude: e.target.value }))
-              }
-              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
-            />
-          </FormLabel>
-        </div>
+        {isAdmin && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormLabel label="Latitud (opcional)">
+              <input
+                type="number"
+                step="any"
+                value={form.latitude}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, latitude: e.target.value }))
+                }
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              />
+            </FormLabel>
+            <FormLabel label="Longitud (opcional)">
+              <input
+                type="number"
+                step="any"
+                value={form.longitude}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, longitude: e.target.value }))
+                }
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+              />
+            </FormLabel>
+          </div>
+        )}
 
-        <FormLabel label="Dirección" required>
-          <input
-            required
-            value={form.address}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, address: e.target.value }))
-            }
-            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
-          />
-        </FormLabel>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1">
+            <FormLabel label="Dirección" required>
+              <AddressAutocomplete
+                required
+                value={form.address}
+                onChange={(address) => setForm((f) => ({ ...f, address }))}
+                onSelect={handleAddressSelect}
+              />
+            </FormLabel>
+          </div>
+          {hasMapPin && (
+            <button
+              type="button"
+              onClick={handleClearPin}
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] sm:mb-0"
+            >
+              Quitar ubicación
+            </button>
+          )}
+        </div>
 
         <div className="flex flex-col gap-1.5 text-sm text-[var(--ink)]">
           <label htmlFor="incident-photos">Fotos (opcional)</label>
