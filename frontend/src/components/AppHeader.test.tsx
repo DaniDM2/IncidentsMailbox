@@ -142,7 +142,7 @@ describe("AppHeader", () => {
     expect(screen.getByText("1")).toBeInTheDocument();
   });
 
-  it("hides notification bell for citizen", () => {
+  it("shows notification bell for citizen", async () => {
     render(
       <MemoryRouter>
         <AppHeader
@@ -158,7 +158,7 @@ describe("AppHeader", () => {
     );
 
     expect(
-      screen.queryByRole("link", { name: /notificaciones/i }),
-    ).not.toBeInTheDocument();
+      await screen.findByRole("link", { name: /notificaciones/i }),
+    ).toHaveAttribute("href", "/notifications");
   });
 });

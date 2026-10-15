@@ -1,4 +1,7 @@
-export type NotificationType = "INCIDENT_ASSIGNED";
+export type NotificationType =
+  | "INCIDENT_ASSIGNED"
+  | "INCIDENT_RESOLVED"
+  | "INCIDENT_CLOSED";
 
 export type Notification = {
   id: string;

@@ -527,6 +527,22 @@ export class IncidentService {
       await this.notifyAssignment(data.assigneeId, id, incident.title);
     }
 
+    if (
+      patch.status !== undefined &&
+      patch.status !== incident.status &&
+      patch.status === "RESOLVED"
+    ) {
+      await this.notifyResolved(actor.userId, id, incident.title);
+    }
+
+    if (
+      patch.status !== undefined &&
+      patch.status !== incident.status &&
+      patch.status === "CLOSED"
+    ) {
+      await this.notifyClosed(incident.reporterId, id, incident.title);
+    }
+
     return this.toPublic(id, actor);
   }
 
@@ -711,6 +727,36 @@ export class IncidentService {
       type: "INCIDENT_ASSIGNED",
       incidentId,
       message: `Te han asignado la incidencia «${title}»`,
+    });
+  }
+
+  private async notifyResolved(
+    actorUserId: string,
+    incidentId: string,
+    title: string,
+  ): Promise<void> {
+    const admins = await this.users.listByRoles(["ADMIN"]);
+    for (const admin of admins) {
+      if (admin.id === actorUserId) continue;
+      await this.notifications.create({
+        userId: admin.id,
+        type: "INCIDENT_RESOLVED",
+        incidentId,
+        message: `La incidencia «${title}» ha sido resuelta`,
+      });
+    }
+  }
+
+  private async notifyClosed(
+    reporterId: string,
+    incidentId: string,
+    title: string,
+  ): Promise<void> {
+    await this.notifications.create({
+      userId: reporterId,
+      type: "INCIDENT_CLOSED",
+      incidentId,
+      message: `Tu incidencia «${title}» ha sido cerrada`,
     });
   }
 

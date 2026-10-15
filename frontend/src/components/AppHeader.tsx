@@ -93,7 +93,7 @@ export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
           </nav>
         </div>
         <div className="flex items-center gap-2">
-          {canManageIncidents && <NotificationBell />}
+          <NotificationBell />
           <button
             type="button"
             onClick={() => void handleLogout()}

@@ -747,6 +747,183 @@ describe("IncidentService", () => {
     expect(await notifications.listByUser("tech-2")).toHaveLength(1);
   });
 
+  it("notifies all admins when technician marks incident as resolved", async () => {
+    const { service, incidents, notifications, users } = setup();
+    users.seed({
+      id: "admin-2",
+      email: "admin2@mailbox.local",
+      name: "Admin Two",
+      role: "ADMIN",
+      passwordHash: "hash",
+    });
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Farola",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "IN_PROGRESS",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "tech-1", role: "TECHNICIAN" },
+      "i1",
+      { status: "RESOLVED" },
+    );
+
+    const admin1 = await notifications.listByUser("admin-1");
+    const admin2 = await notifications.listByUser("admin-2");
+    expect(admin1).toHaveLength(1);
+    expect(admin1[0]).toMatchObject({
+      type: "INCIDENT_RESOLVED",
+      incidentId: "i1",
+      message: "La incidencia «Farola» ha sido resuelta",
+    });
+    expect(admin2).toHaveLength(1);
+    expect(admin2[0]?.type).toBe("INCIDENT_RESOLVED");
+    expect(await notifications.listByUser("tech-1")).toHaveLength(0);
+    expect(await notifications.listByUser("citizen-1")).toHaveLength(0);
+  });
+
+  it("does not notify the admin actor when they mark incident as resolved", async () => {
+    const { service, incidents, notifications, users } = setup();
+    users.seed({
+      id: "admin-2",
+      email: "admin2@mailbox.local",
+      name: "Admin Two",
+      role: "ADMIN",
+      passwordHash: "hash",
+    });
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Bache",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "IN_PROGRESS",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { status: "RESOLVED" },
+    );
+
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+    const admin2 = await notifications.listByUser("admin-2");
+    expect(admin2).toHaveLength(1);
+    expect(admin2[0]?.type).toBe("INCIDENT_RESOLVED");
+  });
+
+  it("notifies the reporter when admin closes an incident", async () => {
+    const { service, incidents, notifications } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Basura",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "RESOLVED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { status: "CLOSED" },
+    );
+
+    const citizen = await notifications.listByUser("citizen-1");
+    expect(citizen).toHaveLength(1);
+    expect(citizen[0]).toMatchObject({
+      type: "INCIDENT_CLOSED",
+      incidentId: "i1",
+      message: "Tu incidencia «Basura» ha sido cerrada",
+    });
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+  });
+
+  it("does not create status notifications when status is unchanged", async () => {
+    const { service, incidents, notifications } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "RESOLVED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { status: "RESOLVED" },
+    );
+
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+    expect(await notifications.listByUser("citizen-1")).toHaveLength(0);
+  });
+
+  it("does not notify on transition to in progress", async () => {
+    const { service, incidents, notifications } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { status: "IN_PROGRESS" },
+    );
+
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+    expect(await notifications.listByUser("citizen-1")).toHaveLength(0);
+  });
+
   it("creates a notification when admin assigns on create", async () => {
     const { service, notifications } = setup();
 

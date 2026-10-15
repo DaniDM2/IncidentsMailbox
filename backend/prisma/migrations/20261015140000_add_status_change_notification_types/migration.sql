@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "NotificationType" ADD VALUE 'INCIDENT_RESOLVED';
+ALTER TYPE "NotificationType" ADD VALUE 'INCIDENT_CLOSED';

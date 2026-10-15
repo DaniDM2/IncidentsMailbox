@@ -29,6 +29,8 @@ enum IncidentPriority {
 
 enum NotificationType {
   INCIDENT_ASSIGNED
+  INCIDENT_RESOLVED
+  INCIDENT_CLOSED
 }
 
 enum ClusterJobStatus {
