@@ -6,6 +6,7 @@ import { NotificationsPage } from "./NotificationsPage";
 
 const listNotifications = vi.fn();
 const markNotificationRead = vi.fn();
+const notifyNotificationsChangedMock = vi.fn();
 
 vi.mock("../services/notifications", () => ({
   listNotifications: (...args: unknown[]) => listNotifications(...args),
@@ -13,10 +14,16 @@ vi.mock("../services/notifications", () => ({
   markAllNotificationsRead: vi.fn(),
 }));
 
+vi.mock("../services/notificationsEvents", () => ({
+  notifyNotificationsChanged: (...args: unknown[]) =>
+    notifyNotificationsChangedMock(...args),
+}));
+
 describe("NotificationsPage", () => {
   beforeEach(() => {
     listNotifications.mockReset();
     markNotificationRead.mockReset();
+    notifyNotificationsChangedMock.mockReset();
     listNotifications.mockResolvedValue([
       {
         id: "n1",
@@ -55,5 +62,6 @@ describe("NotificationsPage", () => {
     await waitFor(() => {
       expect(markNotificationRead).toHaveBeenCalledWith("n1");
     });
+    expect(notifyNotificationsChangedMock).toHaveBeenCalled();
   });
 });

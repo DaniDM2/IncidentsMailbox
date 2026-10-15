@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { listNotifications } from "../services/notifications";
+import { NOTIFICATIONS_CHANGED_EVENT } from "../services/notificationsEvents";
 
 const REFRESH_MS = 30_000;
 
@@ -28,10 +29,15 @@ export function NotificationBell() {
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, refreshUnreadCount);
 
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener(
+        NOTIFICATIONS_CHANGED_EVENT,
+        refreshUnreadCount,
+      );
     };
   }, [refreshUnreadCount]);
 

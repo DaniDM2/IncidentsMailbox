@@ -6,6 +6,7 @@ import {
   markNotificationRead,
   type PublicNotification,
 } from "../services/notifications";
+import { notifyNotificationsChanged } from "../services/notificationsEvents";
 import { formatDate } from "./incidentLabels";
 
 export function NotificationsPage() {
@@ -48,6 +49,7 @@ export function NotificationsPage() {
       setNotifications((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
+      notifyNotificationsChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo marcar");
     }
@@ -63,6 +65,7 @@ export function NotificationsPage() {
           readAt: item.readAt ?? new Date().toISOString(),
         })),
       );
+      notifyNotificationsChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo marcar");
     }
