@@ -74,7 +74,7 @@ export function NotificationsPage() {
   const unreadCount = notifications.filter((item) => !item.readAt).length;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 pb-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
         Buzon Incidencias MdE
       </p>
