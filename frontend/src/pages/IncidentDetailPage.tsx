@@ -297,7 +297,9 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const canUpload =
     incident !== null &&
     (user.role === "ADMIN" ||
-      (user.role === "CITIZEN" && incident.reporterId === user.id));
+      (user.role === "CITIZEN" &&
+        incident.reporterId === user.id &&
+        incident.status !== "CLOSED"));
   const showAttachments =
     incident !== null && (canUpload || incident.attachments.length > 0);
   const isAssignedToMe = incident?.assigneeId === user.id;

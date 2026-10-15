@@ -366,6 +366,30 @@ describe("IncidentDetailPage", () => {
     expect(getIncident).toHaveBeenCalledTimes(2);
   });
 
+  it("hides upload form for citizen when incident is closed", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "CLOSED",
+      attachments: [
+        {
+          id: "a1",
+          fileName: "photo.jpg",
+          mimeType: "image/jpeg",
+          url: "/api/incidents/i1/attachments/a1",
+        },
+      ],
+    });
+
+    renderPage(citizen);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.getByText("photo.jpg")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Foto")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Subir foto" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("links back to home for citizens", async () => {
     renderPage(citizen);
 

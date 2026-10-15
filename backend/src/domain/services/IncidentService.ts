@@ -570,6 +570,11 @@ export class IncidentService {
     }
 
     const incident = await this.requireIncident(incidentId);
+    if (incident.status === "CLOSED" && actor.role === "CITIZEN") {
+      throw new ForbiddenError(
+        "Citizens cannot upload attachments on closed incidents",
+      );
+    }
     this.assertCanManageAttachments(actor, incident.reporterId);
 
     if (!ALLOWED_MIME_TYPES.has(data.mimeType)) {

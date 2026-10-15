@@ -554,6 +554,39 @@ describe("IncidentService", () => {
     expect(content.content.toString()).toBe("fake");
   });
 
+  it("forbids citizen from uploading attachments on closed incidents", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "CLOSED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.addAttachment(
+        { userId: "citizen-1", role: "CITIZEN" },
+        "i1",
+        {
+          fileName: "photo.jpg",
+          mimeType: "image/jpeg",
+          sizeBytes: 4,
+          content: Buffer.from("fake"),
+        },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("rejects partial coordinates", async () => {
     const { service } = setup();
 
