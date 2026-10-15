@@ -78,14 +78,18 @@ function InvalidateSizeOnMount() {
 }
 
 export function IncidentMap(props: IncidentMapProps) {
-  const className = props.className ?? "h-80 w-full rounded-md border border-[var(--border)]";
+  const className =
+    props.className ?? "h-80 w-full rounded-md border border-[var(--border)]";
   const selected =
     props.mode === "pick" && props.selected
       ? ([props.selected.latitude, props.selected.longitude] as [number, number])
       : null;
 
   return (
-    <div className={className} data-testid="incident-map">
+    <div
+      className={`isolate z-0 ${className}`}
+      data-testid="incident-map"
+    >
       <MapContainer
         center={MIRANDA_CENTER}
         zoom={14}

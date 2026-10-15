@@ -5,22 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "./HomePage";
 import type { AuthUser } from "../services/auth";
 
-const listNotifications = vi.fn();
 const listIncidents = vi.fn();
 const listClusters = vi.fn();
 const listCategories = vi.fn();
-
-vi.mock("../services/auth", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../services/auth")>();
-  return {
-    ...actual,
-    logout: vi.fn(),
-  };
-});
-
-vi.mock("../services/notifications", () => ({
-  listNotifications: (...args: unknown[]) => listNotifications(...args),
-}));
 
 vi.mock("../services/incidents", () => ({
   listIncidents: (...args: unknown[]) => listIncidents(...args),
@@ -56,15 +43,13 @@ vi.mock("../components/IncidentMap", () => ({
 function renderHome(user: AuthUser) {
   return render(
     <MemoryRouter>
-      <HomePage user={user} onLoggedOut={() => undefined} />
+      <HomePage user={user} />
     </MemoryRouter>,
   );
 }
 
 describe("HomePage", () => {
   beforeEach(() => {
-    listNotifications.mockReset();
-    listNotifications.mockResolvedValue([]);
     listIncidents.mockReset();
     listIncidents.mockResolvedValue({
       items: [],
@@ -78,19 +63,6 @@ describe("HomePage", () => {
     listCategories.mockResolvedValue([
       { id: "cat-1", slug: "lighting", name: "Alumbrado público" },
     ]);
-  });
-
-  it("shows manage users link for admin", () => {
-    renderHome({
-      id: "1",
-      email: "admin@mailbox.local",
-      name: "Admin",
-      role: "ADMIN",
-    });
-
-    expect(
-      screen.getByRole("link", { name: /gestionar usuarios/i }),
-    ).toHaveAttribute("href", "/admin/users");
   });
 
   it("shows cluster summary without recluster for admin", async () => {
@@ -161,7 +133,7 @@ describe("HomePage", () => {
     expect(listClusters).not.toHaveBeenCalled();
   });
 
-  it("shows open incidents and report link for citizen", async () => {
+  it("shows open incidents for citizen", async () => {
     listIncidents.mockResolvedValue({
       items: [
       {
@@ -210,12 +182,6 @@ describe("HomePage", () => {
     });
 
     expect(
-      screen.queryByRole("link", { name: /gestionar usuarios/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /mis incidencias/i }),
-    ).not.toBeInTheDocument();
-    expect(
       await screen.findByRole("heading", { name: /incidencias abiertas/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole("table")).toBeInTheDocument();
@@ -225,17 +191,6 @@ describe("HomePage", () => {
     expect(
       screen.queryByRole("link", { name: /incidencia cerrada/i }),
     ).not.toBeInTheDocument();
-    const reportLink = screen.getByRole("link", {
-      name: /reportar incidencia/i,
-    });
-    expect(reportLink).toHaveAttribute("href", "/incidents/new");
-    expect(reportLink).toHaveAttribute(
-      "title",
-      "Crea un nuevo reporte ciudadano.",
-    );
-    expect(
-      screen.getByRole("navigation", { name: /funcionalidades/i }),
-    ).toContainElement(reportLink);
   });
 
   it("shows assigned active incidents for technician", async () => {
@@ -313,47 +268,6 @@ describe("HomePage", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: /incidencia resuelta/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("shows notification bell for technician with unread count", async () => {
-    listNotifications.mockResolvedValue([
-      {
-        id: "n1",
-        type: "INCIDENT_ASSIGNED",
-        incidentId: "i1",
-        message: "Te han asignado la incidencia «Issue»",
-        readAt: null,
-        createdAt: "2026-08-31T10:00:00.000Z",
-      },
-    ]);
-
-    renderHome({
-      id: "tech-1",
-      email: "tecnico@mailbox.local",
-      name: "Técnico",
-      role: "TECHNICIAN",
-    });
-
-    expect(
-      await screen.findByRole("link", { name: "1 notificaciones sin leer" }),
-    ).toHaveAttribute("href", "/notifications");
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(
-      screen.queryByText(/avisos de incidencias asignadas/i),
-    ).not.toBeInTheDocument();
-  });
-
-  it("hides notification bell for citizen", () => {
-    renderHome({
-      id: "2",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-    });
-
-    expect(
-      screen.queryByRole("link", { name: /notificaciones/i }),
     ).not.toBeInTheDocument();
   });
 

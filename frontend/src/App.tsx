@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthenticatedLayout } from "./components/AuthenticatedLayout";
 import { ToastProvider } from "./components/Toast";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { CreateIncidentPage } from "./pages/CreateIncidentPage";
@@ -28,21 +29,27 @@ function AuthenticatedApp({
       <BrowserRouter>
         <Routes>
           <Route
-            path="/"
-            element={<HomePage user={user} onLoggedOut={onLoggedOut} />}
-          />
-          <Route path="/admin/users" element={<AdminUsersPage user={user} />} />
-          <Route path="/incidents" element={<IncidentsPage user={user} />} />
-          <Route
-            path="/incidents/new"
-            element={<CreateIncidentPage user={user} />}
-          />
-          <Route
-            path="/incidents/:id"
-            element={<IncidentDetailPage user={user} />}
-          />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+            element={
+              <AuthenticatedLayout user={user} onLoggedOut={onLoggedOut} />
+            }
+          >
+            <Route path="/" element={<HomePage user={user} />} />
+            <Route
+              path="/admin/users"
+              element={<AdminUsersPage user={user} />}
+            />
+            <Route path="/incidents" element={<IncidentsPage user={user} />} />
+            <Route
+              path="/incidents/new"
+              element={<CreateIncidentPage user={user} />}
+            />
+            <Route
+              path="/incidents/:id"
+              element={<IncidentDetailPage user={user} />}
+            />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
         </Routes>
       </BrowserRouter>
     </ToastProvider>

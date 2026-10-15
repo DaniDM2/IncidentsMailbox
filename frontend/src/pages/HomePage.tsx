@@ -3,12 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { IncidentClustersSection } from "../components/IncidentClustersSection";
 import { IncidentMap } from "../components/IncidentMap";
 import { IncidentsTable } from "../components/IncidentsTable";
-import { NotificationBell } from "../components/NotificationBell";
 import { IncidentPriorityBadge } from "../components/IncidentPriorityBadge";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import { listCategories, type IncidentCategory } from "../services/categories";
 import type { AuthUser, Role } from "../services/auth";
-import { logout } from "../services/auth";
 import {
   listIncidents,
   type IncidentPriority,
@@ -82,7 +80,6 @@ function withCoordinates(incidents: PublicIncident[]): PublicIncident[] {
 
 type HomePageProps = {
   user: AuthUser;
-  onLoggedOut: () => void;
 };
 
 const roleLabels: Record<Role, string> = {
@@ -91,8 +88,7 @@ const roleLabels: Record<Role, string> = {
   ADMIN: "Administrador",
 };
 
-export function HomePage({ user, onLoggedOut }: HomePageProps) {
-  const [loggingOut, setLoggingOut] = useState(false);
+export function HomePage({ user }: HomePageProps) {
   const [openIncidents, setOpenIncidents] = useState<PublicIncident[]>([]);
   const [incidentsLoading, setIncidentsLoading] = useState(false);
   const [incidentsError, setIncidentsError] = useState<string | null>(null);
@@ -107,7 +103,6 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
   const isAdmin = user.role === "ADMIN";
   const isCitizen = user.role === "CITIZEN";
   const isTechnician = user.role === "TECHNICIAN";
-  const canManageIncidents = isTechnician || isAdmin;
   const showHomeIncidents = isCitizen || isTechnician;
   const homeIncidentsTitle = isCitizen
     ? "Incidencias abiertas"
@@ -215,108 +210,16 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
     setSortDir("asc");
   }
 
-  async function handleLogout() {
-    setLoggingOut(true);
-    try {
-      await logout();
-      onLoggedOut();
-    } catch {
-      setLoggingOut(false);
-    }
-  }
-
   const contentMaxWidth =
     isCitizen || isAdmin ? "max-w-5xl" : "max-w-2xl";
 
-  const navLinkClassName =
-    "group relative rounded-md px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--badge)] hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
-
   return (
-    <>
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-[var(--border)] bg-[var(--surface-elevated)]">
-        <div
-          className={`mx-auto flex flex-wrap items-center justify-between gap-3 px-6 py-3 ${contentMaxWidth}`}
-        >
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold tracking-wide text-[var(--accent)] uppercase">
-                Buzon Incidencias MdE
-              </p>
-              <h1 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
-                Inicio
-              </h1>
-            </div>
-            <nav
-              aria-label="Funcionalidades"
-              className="flex flex-wrap items-center gap-1"
-            >
-              {isCitizen && (
-                <Link
-                  to="/incidents/new"
-                  title="Crea un nuevo reporte ciudadano."
-                  className={navLinkClassName}
-                >
-                  Reportar incidencia
-                  <span
-                    role="tooltip"
-                    className="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-xs -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-normal text-[var(--muted)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                  >
-                    Crea un nuevo reporte ciudadano.
-                  </span>
-                </Link>
-              )}
-              {canManageIncidents && (
-                <Link
-                  to="/incidents"
-                  title="Gestiona el listado completo de incidencias."
-                  className={navLinkClassName}
-                >
-                  Incidencias
-                  <span
-                    role="tooltip"
-                    className="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-xs -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-normal text-[var(--muted)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                  >
-                    Gestiona el listado completo de incidencias.
-                  </span>
-                </Link>
-              )}
-              {isAdmin && (
-                <Link
-                  to="/admin/users"
-                  title="Crear, editar y eliminar cuentas de acceso."
-                  className={navLinkClassName}
-                >
-                  Gestionar usuarios
-                  <span
-                    role="tooltip"
-                    className="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-xs -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-normal text-[var(--muted)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                  >
-                    Crear, editar y eliminar cuentas de acceso.
-                  </span>
-                </Link>
-              )}
-            </nav>
-          </div>
-          <div className="flex items-center gap-2">
-            {canManageIncidents && <NotificationBell />}
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              disabled={loggingOut}
-              className="cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main
-        className={`mx-auto flex min-h-screen flex-col px-6 pt-28 pb-16 ${contentMaxWidth}`}
-      >
-        <p className="mb-10 text-base text-[var(--muted)]">
-          Hola, {user.name}. Rol: {roleLabels[user.role]}.
-        </p>
+    <main
+      className={`mx-auto flex min-h-screen flex-col px-6 pb-16 ${contentMaxWidth}`}
+    >
+      <p className="mb-10 text-base text-[var(--muted)]">
+        Hola, {user.name}. Rol: {roleLabels[user.role]}.
+      </p>
 
       <section className="mb-10">
         <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
@@ -472,7 +375,6 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
           <IncidentClustersSection showReclusterAction={false} />
         </div>
       )}
-      </main>
-    </>
+    </main>
   );
 }
