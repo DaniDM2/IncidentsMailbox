@@ -225,34 +225,98 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
     }
   }
 
+  const contentMaxWidth =
+    isCitizen || isAdmin ? "max-w-5xl" : "max-w-2xl";
+
+  const navLinkClassName =
+    "group relative rounded-md px-3 py-2 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--badge)] hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
+
   return (
-    <main
-      className={`mx-auto flex min-h-screen flex-col px-6 py-16 ${isCitizen || isAdmin ? "max-w-5xl" : "max-w-2xl"}`}
-    >
-      <header className="mb-10 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-            Vivir Miranda · Mailbox
-          </p>
-          <h1 className="mb-2 text-4xl font-semibold tracking-tight text-[var(--ink)]">
-            Inicio
-          </h1>
-          <p className="text-base text-[var(--muted)]">
-            Hola, {user.name}. Rol: {roleLabels[user.role]}.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canManageIncidents && <NotificationBell />}
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            disabled={loggingOut}
-            className="cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
-          </button>
+    <>
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-[var(--border)] bg-[var(--surface-elevated)]">
+        <div
+          className={`mx-auto flex flex-wrap items-center justify-between gap-3 px-6 py-3 ${contentMaxWidth}`}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold tracking-wide text-[var(--accent)] uppercase">
+                Buzon Incidencias MdE
+              </p>
+              <h1 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
+                Inicio
+              </h1>
+            </div>
+            <nav
+              aria-label="Funcionalidades"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {isCitizen && (
+                <Link
+                  to="/incidents/new"
+                  title="Crea un nuevo reporte ciudadano."
+                  className={navLinkClassName}
+                >
+                  Reportar incidencia
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-xs -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-normal text-[var(--muted)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                  >
+                    Crea un nuevo reporte ciudadano.
+                  </span>
+                </Link>
+              )}
+              {canManageIncidents && (
+                <Link
+                  to="/incidents"
+                  title="Gestiona el listado completo de incidencias."
+                  className={navLinkClassName}
+                >
+                  Incidencias
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-xs -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-normal text-[var(--muted)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                  >
+                    Gestiona el listado completo de incidencias.
+                  </span>
+                </Link>
+              )}
+              {isAdmin && (
+                <Link
+                  to="/admin/users"
+                  title="Crear, editar y eliminar cuentas de acceso."
+                  className={navLinkClassName}
+                >
+                  Gestionar usuarios
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-xs -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-normal text-[var(--muted)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                  >
+                    Crear, editar y eliminar cuentas de acceso.
+                  </span>
+                </Link>
+              )}
+            </nav>
+          </div>
+          <div className="flex items-center gap-2">
+            {canManageIncidents && <NotificationBell />}
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={loggingOut}
+              className="cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
+            </button>
+          </div>
         </div>
       </header>
+
+      <main
+        className={`mx-auto flex min-h-screen flex-col px-6 pt-28 pb-16 ${contentMaxWidth}`}
+      >
+        <p className="mb-10 text-base text-[var(--muted)]">
+          Hola, {user.name}. Rol: {roleLabels[user.role]}.
+        </p>
 
       <section className="mb-10">
         <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
@@ -408,62 +472,7 @@ export function HomePage({ user, onLoggedOut }: HomePageProps) {
           <IncidentClustersSection showReclusterAction={false} />
         </div>
       )}
-
-      <section>
-        <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
-          Funcionalidades
-        </h2>
-
-        <ul className="flex flex-col gap-3">
-          {isCitizen && (
-            <li>
-              <Link
-                to="/incidents/new"
-                className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
-              >
-                <span className="block text-base font-semibold text-[var(--ink)]">
-                  Reportar incidencia
-                </span>
-                <span className="mt-1 block text-sm text-[var(--muted)]">
-                  Crea un nuevo reporte ciudadano.
-                </span>
-              </Link>
-            </li>
-          )}
-
-          {canManageIncidents && (
-            <li>
-              <Link
-                to="/incidents"
-                className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
-              >
-                <span className="block text-base font-semibold text-[var(--ink)]">
-                  Incidencias
-                </span>
-                <span className="mt-1 block text-sm text-[var(--muted)]">
-                  Gestiona el listado completo de incidencias.
-                </span>
-              </Link>
-            </li>
-          )}
-
-          {isAdmin && (
-            <li>
-              <Link
-                to="/admin/users"
-                className="block rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-5 py-4 transition hover:border-[var(--accent)]"
-              >
-                <span className="block text-base font-semibold text-[var(--ink)]">
-                  Gestionar usuarios
-                </span>
-                <span className="mt-1 block text-sm text-[var(--muted)]">
-                  Crear, editar y eliminar cuentas de acceso.
-                </span>
-              </Link>
-            </li>
-          )}
-        </ul>
-      </section>
-    </main>
+      </main>
+    </>
   );
 }

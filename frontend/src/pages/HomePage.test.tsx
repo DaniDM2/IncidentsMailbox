@@ -225,9 +225,17 @@ describe("HomePage", () => {
     expect(
       screen.queryByRole("link", { name: /incidencia cerrada/i }),
     ).not.toBeInTheDocument();
+    const reportLink = screen.getByRole("link", {
+      name: /reportar incidencia/i,
+    });
+    expect(reportLink).toHaveAttribute("href", "/incidents/new");
+    expect(reportLink).toHaveAttribute(
+      "title",
+      "Crea un nuevo reporte ciudadano.",
+    );
     expect(
-      screen.getByRole("link", { name: /reportar incidencia/i }),
-    ).toHaveAttribute("href", "/incidents/new");
+      screen.getByRole("navigation", { name: /funcionalidades/i }),
+    ).toContainElement(reportLink);
   });
 
   it("shows assigned active incidents for technician", async () => {

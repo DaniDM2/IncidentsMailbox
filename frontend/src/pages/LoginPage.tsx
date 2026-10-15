@@ -30,7 +30,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Vivir Miranda · Mailbox
+        Buzon Incidencias MdE
       </p>
       <h1 className="mb-3 text-4xl font-semibold tracking-tight text-[var(--ink)]">
         Iniciar sesión

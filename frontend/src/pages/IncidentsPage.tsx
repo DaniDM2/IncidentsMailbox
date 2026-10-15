@@ -208,7 +208,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
-        Vivir Miranda · Mailbox
+        Buzon Incidencias MdE
       </p>
       <div className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-4xl font-semibold tracking-tight text-[var(--ink)]">
