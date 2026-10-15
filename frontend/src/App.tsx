@@ -8,7 +8,6 @@ import { HomePage } from "./pages/HomePage";
 import { IncidentDetailPage } from "./pages/IncidentDetailPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { LoginPage } from "./pages/LoginPage";
-import { NotificationsPage } from "./pages/NotificationsPage";
 import { fetchMe, type AuthUser } from "./services/auth";
 
 type SessionState =
@@ -47,7 +46,6 @@ function AuthenticatedApp({
               path="/incidents/:id"
               element={<IncidentDetailPage user={user} />}
             />
-            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

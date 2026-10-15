@@ -137,8 +137,8 @@ describe("AppHeader", () => {
     );
 
     expect(
-      await screen.findByRole("link", { name: "1 notificaciones sin leer" }),
-    ).toHaveAttribute("href", "/notifications");
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
   });
 
@@ -158,7 +158,7 @@ describe("AppHeader", () => {
     );
 
     expect(
-      await screen.findByRole("link", { name: /notificaciones/i }),
-    ).toHaveAttribute("href", "/notifications");
+      await screen.findByRole("button", { name: /notificaciones/i }),
+    ).toBeInTheDocument();
   });
 });

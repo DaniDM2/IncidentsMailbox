@@ -1,37 +1,66 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notifyNotificationsChanged } from "../services/notificationsEvents";
 import { NotificationBell } from "./NotificationBell";
 
 const listNotifications = vi.fn();
+const markNotificationRead = vi.fn();
+const markAllNotificationsRead = vi.fn();
+const notifyNotificationsChangedMock = vi.fn();
 
 vi.mock("../services/notifications", () => ({
   listNotifications: (...args: unknown[]) => listNotifications(...args),
+  markNotificationRead: (...args: unknown[]) => markNotificationRead(...args),
+  markAllNotificationsRead: (...args: unknown[]) =>
+    markAllNotificationsRead(...args),
 }));
+
+vi.mock("../services/notificationsEvents", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../services/notificationsEvents")>();
+  return {
+    ...actual,
+    notifyNotificationsChanged: () => {
+      notifyNotificationsChangedMock();
+      actual.notifyNotificationsChanged();
+    },
+  };
+});
+
+const sampleNotification = {
+  id: "n1",
+  type: "INCIDENT_ASSIGNED" as const,
+  incidentId: "i1",
+  message: "Te han asignado la incidencia «Farola rota»",
+  readAt: null as string | null,
+  createdAt: "2026-08-31T10:00:00.000Z",
+};
 
 describe("NotificationBell", () => {
   beforeEach(() => {
     listNotifications.mockReset();
+    markNotificationRead.mockReset();
+    markAllNotificationsRead.mockReset();
+    notifyNotificationsChangedMock.mockReset();
+    listNotifications.mockResolvedValue([sampleNotification]);
+    markNotificationRead.mockResolvedValue({
+      ...sampleNotification,
+      readAt: "2026-08-31T10:01:00.000Z",
+    });
+    markAllNotificationsRead.mockResolvedValue(undefined);
   });
 
-  it("shows unread count badge", async () => {
+  it("shows unread count badge on the bell button", async () => {
     listNotifications.mockResolvedValue([
+      sampleNotification,
       {
-        id: "n1",
-        type: "INCIDENT_ASSIGNED",
-        incidentId: "i1",
-        message: "Uno",
-        readAt: null,
-        createdAt: "2026-08-31T10:00:00.000Z",
-      },
-      {
+        ...sampleNotification,
         id: "n2",
-        type: "INCIDENT_ASSIGNED",
         incidentId: "i2",
         message: "Dos",
         readAt: "2026-08-31T11:00:00.000Z",
-        createdAt: "2026-08-31T10:30:00.000Z",
       },
     ]);
 
@@ -42,22 +71,14 @@ describe("NotificationBell", () => {
     );
 
     expect(
-      await screen.findByRole("link", { name: "1 notificaciones sin leer" }),
-    ).toHaveAttribute("href", "/notifications");
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1")).toBeInTheDocument();
   });
 
   it("refreshes unread count when notifications change", async () => {
     listNotifications
-      .mockResolvedValueOnce([
-        {
-          id: "n1",
-          type: "INCIDENT_ASSIGNED",
-          incidentId: "i1",
-          message: "Uno",
-          readAt: null,
-          createdAt: "2026-08-31T10:00:00.000Z",
-        },
-      ])
+      .mockResolvedValueOnce([sampleNotification])
       .mockResolvedValueOnce([]);
 
     render(
@@ -67,16 +88,135 @@ describe("NotificationBell", () => {
     );
 
     expect(
-      await screen.findByRole("link", { name: "1 notificaciones sin leer" }),
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
     ).toBeInTheDocument();
 
     notifyNotificationsChanged();
 
     await waitFor(() => {
       expect(
-        screen.getByRole("link", { name: "Notificaciones" }),
+        screen.getByRole("button", { name: "Notificaciones" }),
       ).toBeInTheDocument();
     });
-    expect(listNotifications).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens panel listing notifications", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    );
+
+    expect(
+      await screen.findByText("Te han asignado la incidencia «Farola rota»"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Notificaciones" }),
+    ).toBeInTheDocument();
+  });
+
+  it("closes panel with close button", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    );
+    expect(
+      await screen.findByText("Te han asignado la incidencia «Farola rota»"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cerrar" }));
+
+    expect(
+      screen.queryByText("Te han asignado la incidencia «Farola rota»"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes panel when clicking outside", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <div>
+          <button type="button">Fuera</button>
+          <NotificationBell />
+        </div>
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    );
+    expect(
+      await screen.findByText("Te han asignado la incidencia «Farola rota»"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Fuera" }));
+
+    expect(
+      screen.queryByText("Te han asignado la incidencia «Farola rota»"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks one notification as read", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Marcar leída" }),
+    );
+
+    await waitFor(() => {
+      expect(markNotificationRead).toHaveBeenCalledWith("n1");
+    });
+    expect(notifyNotificationsChangedMock).toHaveBeenCalled();
+  });
+
+  it("navigates to incident and closes panel", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<NotificationBell />} />
+          <Route
+            path="/incidents/:id"
+            element={<p>Detalle incidencia</p>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    );
+    await user.click(
+      await screen.findByRole("link", { name: "Ver incidencia" }),
+    );
+
+    expect(await screen.findByText("Detalle incidencia")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Notificaciones" }),
+    ).not.toBeInTheDocument();
   });
 });
