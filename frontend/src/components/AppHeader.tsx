@@ -48,9 +48,6 @@ export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
             <p className="text-xs font-semibold tracking-wide text-[var(--accent)] uppercase">
               Buzon Incidencias MdE
             </p>
-            <span className="text-lg font-semibold tracking-tight text-[var(--ink)]">
-              Inicio
-            </span>
           </Link>
           <nav
             aria-label="Funcionalidades"

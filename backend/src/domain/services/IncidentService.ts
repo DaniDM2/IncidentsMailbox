@@ -387,6 +387,10 @@ export class IncidentService {
 
     const incident = await this.requireIncident(id);
 
+    if (actor.role === "TECHNICIAN" && incident.status === "CLOSED") {
+      throw new ForbiddenError("Technicians cannot update closed incidents");
+    }
+
     const patch: UpdateIncidentData = {};
 
     const isUnassignedTechnician =

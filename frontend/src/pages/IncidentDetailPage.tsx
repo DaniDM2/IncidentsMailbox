@@ -302,7 +302,10 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     incident !== null && (canUpload || incident.attachments.length > 0);
   const isAssignedToMe = incident?.assigneeId === user.id;
   const canSelfAssign =
-    isTechnician && incident !== null && incident.assigneeId === null;
+    isTechnician &&
+    incident !== null &&
+    incident.assigneeId === null &&
+    incident.status !== "CLOSED";
   const statusOptions =
     incident === null
       ? []
@@ -311,7 +314,9 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
         : technicianStatusOptions(incident.assigneeId, user.id, status);
   const showManageForm =
     incident !== null &&
-    (isAdmin || canSelfAssign || (isTechnician && isAssignedToMe));
+    (isAdmin ||
+      ((canSelfAssign || (isTechnician && isAssignedToMe)) &&
+        incident.status !== "CLOSED"));
   const canJoinCluster =
     isAdmin &&
     incident !== null &&

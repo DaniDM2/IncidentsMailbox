@@ -318,6 +318,23 @@ describe("IncidentDetailPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("hides manage form for technician when incident is closed", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-1",
+      status: "CLOSED",
+    });
+
+    renderPage(technician);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Guardar cambios" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Estado")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Prioridad")).not.toBeInTheDocument();
+  });
+
   it("lets citizens upload attachments on their incidents", async () => {
     const user = userEvent.setup();
     getIncident

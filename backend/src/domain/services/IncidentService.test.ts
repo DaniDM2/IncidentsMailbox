@@ -487,6 +487,34 @@ describe("IncidentService", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it("prevents technician from updating closed incidents even when assigned", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "CLOSED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      service.update(
+        { userId: "tech-1", role: "TECHNICIAN" },
+        "i1",
+        { priority: "HIGH" },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("uploads and reads attachments for citizen on own incident", async () => {
     const { service, incidents } = setup();
     const now = new Date();
