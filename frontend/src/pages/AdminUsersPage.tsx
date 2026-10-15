@@ -2,7 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { FormLabel } from "../components/FormLabel";
 import { useToast } from "../components/Toast";
-import type { AuthUser, Role } from "../services/auth";
+import {
+  canManageUsers,
+  type AuthUser,
+  type Role,
+} from "../services/auth";
 import {
   createUser,
   deleteUser,
@@ -18,10 +22,11 @@ type AdminUsersPageProps = {
 const roleLabels: Record<Role, string> = {
   CITIZEN: "Ciudadano",
   TECHNICIAN: "Técnico",
+  TECH_LEAD: "Jefe técnico",
   ADMIN: "Administrador",
 };
 
-const ROLES: Role[] = ["CITIZEN", "TECHNICIAN", "ADMIN"];
+const ROLES: Role[] = ["CITIZEN", "TECHNICIAN", "TECH_LEAD", "ADMIN"];
 
 type FormState = {
   email: string;
@@ -38,7 +43,7 @@ const emptyForm: FormState = {
 };
 
 export function AdminUsersPage({ user }: AdminUsersPageProps) {
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = canManageUsers(user.role);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

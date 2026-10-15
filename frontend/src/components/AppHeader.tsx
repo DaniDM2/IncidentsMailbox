@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import type { AuthUser } from "../services/auth";
-import { logout } from "../services/auth";
+import {
+  canManageUsers,
+  isStaff,
+  logout,
+} from "../services/auth";
 import { NotificationBell } from "./NotificationBell";
 
 type AppHeaderProps = {
@@ -26,9 +30,9 @@ function navClassName({ isActive }: { isActive: boolean }): string {
 
 export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
   const [loggingOut, setLoggingOut] = useState(false);
-  const isAdmin = user.role === "ADMIN";
   const isCitizen = user.role === "CITIZEN";
-  const canManageIncidents = user.role === "TECHNICIAN" || isAdmin;
+  const canManageIncidents = isStaff(user.role);
+  const showUserManagement = canManageUsers(user.role);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -78,7 +82,7 @@ export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
                 </span>
               </NavLink>
             )}
-            {isAdmin && (
+            {showUserManagement && (
               <NavLink
                 to="/admin/users"
                 title="Crear, editar y eliminar cuentas de acceso."

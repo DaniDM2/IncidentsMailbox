@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { IncidentsPage } from "./IncidentsPage";
 import type { PaginatedIncidents } from "../services/incidents";
+import { demoUsers } from "../test/users";
 
 const listIncidents = vi.fn();
 const listAssignees = vi.fn();
@@ -28,26 +29,7 @@ vi.mock("../services/clusters", () => ({
   getClusterJob: vi.fn(),
 }));
 
-const citizen = {
-  id: "citizen-1",
-  email: "ciudadano@mailbox.local",
-  name: "Ciudadano",
-  role: "CITIZEN" as const,
-};
-
-const technician = {
-  id: "tech-1",
-  email: "tecnico@mailbox.local",
-  name: "Técnico",
-  role: "TECHNICIAN" as const,
-};
-
-const admin = {
-  id: "admin-1",
-  email: "admin@mailbox.local",
-  name: "Admin",
-  role: "ADMIN" as const,
-};
+const { citizen, technician, admin } = demoUsers;
 
 function emptyPaginated(): PaginatedIncidents {
   return { items: [], total: 0, page: 1, pageSize: 10 };
@@ -75,9 +57,9 @@ describe("IncidentsPage", () => {
     listIncidents.mockResolvedValue(emptyPaginated());
     listAssignees.mockResolvedValue([
       {
-        id: "tech-1",
-        email: "tecnico@mailbox.local",
-        name: "Técnico",
+        id: demoUsers.technician.id,
+        email: demoUsers.technician.email,
+        name: demoUsers.technician.name,
         role: "TECHNICIAN",
       },
     ]);

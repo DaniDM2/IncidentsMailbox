@@ -95,6 +95,7 @@ Usuarios de ejemplo (tras `npx prisma db seed`):
 
 | Email | Password | Rol |
 |---|---|---|
-| `ciudadano@mailbox.local` | `ciudadano123` | CITIZEN |
-| `tecnico@mailbox.local` | `tecnico123` | TECHNICIAN |
-| `admin@mailbox.local` | `admin123` | ADMIN |
+| `ciudadano@ciudadano.com` | `ciudadano123` | CITIZEN |
+| `tecnico@tecnico.com` | `tecnico123` | TECHNICIAN |
+| `jefe@jefe.com` | `jefe123` | TECH_LEAD |
+| `admin@admin.com` | `admin123` | ADMIN |

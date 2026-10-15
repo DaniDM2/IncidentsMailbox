@@ -4,6 +4,8 @@ import { ServiceUnavailableError } from "../../domain/errors.js";
 import { FakeGeocodingService } from "../../test/FakeGeocodingService.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { demoUsers, seedDemoUsers } from "../../test/users.js";
+import type { Role } from "../../domain/entities/User.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
 import { createApp } from "./app.js";
 
@@ -20,13 +22,7 @@ describe("geocode HTTP", () => {
     tokens = new JwtTokenService(JWT_SECRET);
     geocoding = new FakeGeocodingService();
 
-    users.seed({
-      id: "citizen-1",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-      passwordHash: "hashed:ciudadano123",
-    });
+    seedDemoUsers(users, ["citizen"]);
 
     app = createApp({
       userRepository: users,
@@ -36,7 +32,7 @@ describe("geocode HTTP", () => {
     });
   });
 
-  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN" | "TECHNICIAN") {
+  function cookieFor(userId: string, role: Role) {
     const token = tokens.sign({ sub: userId, role });
     return [`mailbox_token=${token}`];
   }

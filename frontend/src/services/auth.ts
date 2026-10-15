@@ -1,6 +1,6 @@
 import { apiBase } from "./apiBase";
 
-export type Role = "CITIZEN" | "TECHNICIAN" | "ADMIN";
+export type Role = "CITIZEN" | "TECHNICIAN" | "TECH_LEAD" | "ADMIN";
 
 export type AuthUser = {
   id: string;
@@ -8,6 +8,20 @@ export type AuthUser = {
   name: string;
   role: Role;
 };
+
+export function canManageUsers(role: Role): boolean {
+  return role === "ADMIN";
+}
+
+export function hasElevatedPrivileges(role: Role): boolean {
+  return role === "ADMIN" || role === "TECH_LEAD";
+}
+
+export function isStaff(role: Role): boolean {
+  return (
+    role === "TECHNICIAN" || role === "ADMIN" || role === "TECH_LEAD"
+  );
+}
 
 async function parseJson<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;

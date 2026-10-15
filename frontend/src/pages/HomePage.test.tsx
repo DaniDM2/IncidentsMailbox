@@ -88,7 +88,7 @@ describe("HomePage", () => {
 
     renderHome({
       id: "1",
-      email: "admin@mailbox.local",
+      email: "admin@admin.com",
       name: "Admin",
       role: "ADMIN",
     });
@@ -108,7 +108,7 @@ describe("HomePage", () => {
   it("hides cluster summary for citizen", () => {
     renderHome({
       id: "2",
-      email: "ciudadano@mailbox.local",
+      email: "ciudadano@ciudadano.com",
       name: "Ciudadano",
       role: "CITIZEN",
     });
@@ -122,7 +122,7 @@ describe("HomePage", () => {
   it("hides cluster summary for technician", () => {
     renderHome({
       id: "tech-1",
-      email: "tecnico@mailbox.local",
+      email: "tecnico@tecnico.com",
       name: "Técnico",
       role: "TECHNICIAN",
     });
@@ -176,7 +176,7 @@ describe("HomePage", () => {
 
     renderHome({
       id: "2",
-      email: "ciudadano@mailbox.local",
+      email: "ciudadano@ciudadano.com",
       name: "Ciudadano",
       role: "CITIZEN",
     });
@@ -252,7 +252,7 @@ describe("HomePage", () => {
 
     renderHome({
       id: "tech-1",
-      email: "tecnico@mailbox.local",
+      email: "tecnico@tecnico.com",
       name: "Técnico",
       role: "TECHNICIAN",
     });
@@ -316,7 +316,7 @@ describe("HomePage", () => {
 
     renderHome({
       id: "2",
-      email: "ciudadano@mailbox.local",
+      email: "ciudadano@ciudadano.com",
       name: "Ciudadano",
       role: "CITIZEN",
     });
@@ -380,7 +380,7 @@ describe("HomePage", () => {
 
     renderHome({
       id: "1",
-      email: "admin@mailbox.local",
+      email: "admin@admin.com",
       name: "Admin",
       role: "ADMIN",
     });

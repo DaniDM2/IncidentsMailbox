@@ -9,6 +9,7 @@ import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentC
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { demoUsers, seedDemoUsers } from "../../test/users.js";
 
 function setup(llmResponse = "pong") {
   const users = new InMemoryUserRepository();
@@ -29,27 +30,7 @@ function setup(llmResponse = "pong") {
     classification,
   );
 
-  users.seed({
-    id: "citizen-1",
-    email: "ciudadano@mailbox.local",
-    name: "Ciudadano",
-    role: "CITIZEN",
-    passwordHash: "hash",
-  });
-  users.seed({
-    id: "tech-1",
-    email: "tecnico@mailbox.local",
-    name: "Técnico",
-    role: "TECHNICIAN",
-    passwordHash: "hash",
-  });
-  users.seed({
-    id: "admin-1",
-    email: "admin@mailbox.local",
-    name: "Admin",
-    role: "ADMIN",
-    passwordHash: "hash",
-  });
+  seedDemoUsers(users, ["citizen", "technician", "admin", "techLead"]);
 
   return {
     service,
@@ -101,6 +82,82 @@ describe("IncidentService", () => {
         },
       ),
     ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("allows tech lead to create incidents with overrides", async () => {
+    const { service } = setup();
+
+    const created = await service.create(
+      { userId: demoUsers.techLead.id, role: "TECH_LEAD" },
+      {
+        title: "Farola",
+        description: "Rota",
+        address: "Plaza",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        priority: "HIGH",
+      },
+    );
+
+    expect(created).toMatchObject({
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      priority: "HIGH",
+    });
+  });
+
+  it("allows assigning a tech lead as assignee", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const updated = await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { assigneeId: demoUsers.techLead.id },
+    );
+
+    expect(updated.assigneeId).toBe(demoUsers.techLead.id);
+  });
+
+  it("allows tech lead to delete incidents", async () => {
+    const { service, incidents } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Issue",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "OPEN",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: null,
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.delete(
+      { userId: demoUsers.techLead.id, role: "TECH_LEAD" },
+      "i1",
+    );
+    expect(await incidents.findById("i1")).toBeNull();
   });
 
   it("lists only own incidents for citizens", async () => {
@@ -784,7 +841,7 @@ describe("IncidentService", () => {
     const { service, incidents, notifications, users } = setup();
     users.seed({
       id: "admin-2",
-      email: "admin2@mailbox.local",
+      email: "admin2@admin.com",
       name: "Admin Two",
       role: "ADMIN",
       passwordHash: "hash",
@@ -814,6 +871,7 @@ describe("IncidentService", () => {
 
     const admin1 = await notifications.listByUser("admin-1");
     const admin2 = await notifications.listByUser("admin-2");
+    const techLead = await notifications.listByUser(demoUsers.techLead.id);
     expect(admin1).toHaveLength(1);
     expect(admin1[0]).toMatchObject({
       type: "INCIDENT_RESOLVED",
@@ -822,6 +880,8 @@ describe("IncidentService", () => {
     });
     expect(admin2).toHaveLength(1);
     expect(admin2[0]?.type).toBe("INCIDENT_RESOLVED");
+    expect(techLead).toHaveLength(1);
+    expect(techLead[0]?.type).toBe("INCIDENT_RESOLVED");
     expect(await notifications.listByUser("tech-1")).toHaveLength(0);
     expect(await notifications.listByUser("citizen-1")).toHaveLength(0);
   });
@@ -830,7 +890,7 @@ describe("IncidentService", () => {
     const { service, incidents, notifications, users } = setup();
     users.seed({
       id: "admin-2",
-      email: "admin2@mailbox.local",
+      email: "admin2@admin.com",
       name: "Admin Two",
       role: "ADMIN",
       passwordHash: "hash",
@@ -1052,7 +1112,11 @@ describe("IncidentService", () => {
       role: "ADMIN",
     });
 
-    expect(assignees.map((u) => u.id).sort()).toEqual(["admin-1", "tech-1"]);
+    expect(assignees.map((u) => u.id).sort()).toEqual([
+      "admin-1",
+      "tech-1",
+      "tech-lead-1",
+    ]);
   });
 
   it("forbids citizens from listing assignees", async () => {
@@ -1782,6 +1846,40 @@ describe("IncidentService", () => {
           ["i1"],
         ),
       ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("allows tech lead to classify", async () => {
+      const { service, incidents, categories } = setup();
+      const now = new Date();
+      categories.seed({
+        id: "cat-1",
+        slug: "lighting",
+        name: "Alumbrado",
+        createdAt: now,
+        updatedAt: now,
+      });
+      incidents.seed({
+        id: "i1",
+        title: "Farola",
+        description: "Rota",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const result = await service.classifyBulk(
+        { userId: demoUsers.techLead.id, role: "TECH_LEAD" },
+        ["i1"],
+      );
+
+      expect(result.classified + result.failed + result.skipped).toBe(1);
     });
 
     it("throws ServiceUnavailableError when LLM is unavailable", async () => {

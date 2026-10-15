@@ -8,6 +8,8 @@ import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryInciden
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { buildUser, seedDemoUsers } from "../../test/users.js";
+import type { Role } from "../../domain/entities/User.js";
 
 const JWT_SECRET = "test-secret-for-notifications";
 
@@ -28,34 +30,16 @@ describe("notifications HTTP", () => {
     files = new FakeFileStorage();
     tokens = new JwtTokenService(JWT_SECRET);
 
-    users.seed({
-      id: "citizen-1",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-      passwordHash: "hashed:ciudadano123",
-    });
-    users.seed({
-      id: "tech-1",
-      email: "tecnico@mailbox.local",
-      name: "Técnico",
-      role: "TECHNICIAN",
-      passwordHash: "hashed:tecnico123",
-    });
-    users.seed({
-      id: "tech-2",
-      email: "tecnico2@mailbox.local",
-      name: "Técnico 2",
-      role: "TECHNICIAN",
-      passwordHash: "hashed:tecnico2123",
-    });
-    users.seed({
-      id: "admin-1",
-      email: "admin@mailbox.local",
-      name: "Admin",
-      role: "ADMIN",
-      passwordHash: "hashed:admin123",
-    });
+    seedDemoUsers(users);
+    users.seed(
+      buildUser({
+        id: "tech-2",
+        email: "tecnico2@tecnico.com",
+        name: "Técnico 2",
+        role: "TECHNICIAN",
+        passwordHash: "hashed:tecnico2123",
+      }),
+    );
 
     app = createApp({
       userRepository: users,
@@ -68,7 +52,7 @@ describe("notifications HTTP", () => {
     });
   });
 
-  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN" | "TECHNICIAN") {
+  function cookieFor(userId: string, role: Role) {
     const token = tokens.sign({ sub: userId, role });
     return [`mailbox_token=${token}`];
   }

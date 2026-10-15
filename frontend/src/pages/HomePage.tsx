@@ -6,7 +6,11 @@ import { IncidentsTable } from "../components/IncidentsTable";
 import { IncidentPriorityBadge } from "../components/IncidentPriorityBadge";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
 import { listCategories, type IncidentCategory } from "../services/categories";
-import type { AuthUser, Role } from "../services/auth";
+import {
+  hasElevatedPrivileges,
+  type AuthUser,
+  type Role,
+} from "../services/auth";
 import {
   listIncidents,
   type IncidentPriority,
@@ -85,6 +89,7 @@ type HomePageProps = {
 const roleLabels: Record<Role, string> = {
   CITIZEN: "Ciudadano",
   TECHNICIAN: "Técnico",
+  TECH_LEAD: "Jefe técnico",
   ADMIN: "Administrador",
 };
 
@@ -100,7 +105,7 @@ export function HomePage({ user }: HomePageProps) {
     "",
   );
   const [categoryFilter, setCategoryFilter] = useState("");
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = hasElevatedPrivileges(user.role);
   const isCitizen = user.role === "CITIZEN";
   const isTechnician = user.role === "TECHNICIAN";
   const showHomeIncidents = isCitizen || isTechnician;

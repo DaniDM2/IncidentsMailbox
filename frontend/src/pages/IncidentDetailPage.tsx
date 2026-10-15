@@ -2,7 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { FormLabel } from "../components/FormLabel";
 import { useToast } from "../components/Toast";
-import type { AuthUser } from "../services/auth";
+import {
+  hasElevatedPrivileges,
+  isStaff,
+  type AuthUser,
+} from "../services/auth";
 import { listCategories, type IncidentCategory } from "../services/categories";
 import {
   addClusterMember,
@@ -52,8 +56,8 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const { id = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const canManage = user.role === "TECHNICIAN" || user.role === "ADMIN";
-  const isAdmin = user.role === "ADMIN";
+  const canManage = isStaff(user.role);
+  const isAdmin = hasElevatedPrivileges(user.role);
   const isTechnician = user.role === "TECHNICIAN";
   const [incident, setIncident] = useState<PublicIncident | null>(null);
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
@@ -296,7 +300,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
 
   const canUpload =
     incident !== null &&
-    (user.role === "ADMIN" ||
+    (isAdmin ||
       (user.role === "CITIZEN" &&
         incident.reporterId === user.id &&
         incident.status !== "CLOSED"));

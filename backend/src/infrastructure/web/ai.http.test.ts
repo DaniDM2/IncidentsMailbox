@@ -2,10 +2,12 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
+import type { Role } from "../../domain/entities/User.js";
 import { NoOpLlmService } from "../llm/NoOpLlmService.js";
 import { FakeLlmService } from "../../test/FakeLlmService.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { demoUsers, seedDemoUsers } from "../../test/users.js";
 
 const JWT_SECRET = "test-secret-for-ai";
 
@@ -20,20 +22,7 @@ describe("ai HTTP", () => {
     tokens = new JwtTokenService(JWT_SECRET);
     llmService = new FakeLlmService("pong");
 
-    users.seed({
-      id: "admin-1",
-      email: "admin@mailbox.local",
-      name: "Admin",
-      role: "ADMIN",
-      passwordHash: "hashed:admin123",
-    });
-    users.seed({
-      id: "citizen-1",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-      passwordHash: "hashed:ciudadano123",
-    });
+    seedDemoUsers(users, ["admin", "citizen", "techLead"]);
 
     app = createApp({
       userRepository: users,
@@ -43,7 +32,7 @@ describe("ai HTTP", () => {
     });
   });
 
-  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN" | "TECHNICIAN") {
+  function cookieFor(userId: string, role: Role) {
     const token = tokens.sign({ sub: userId, role });
     return [`mailbox_token=${token}`];
   }
@@ -53,10 +42,10 @@ describe("ai HTTP", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 for non-admin users", async () => {
+  it("returns 403 for non-elevated users", async () => {
     const res = await request(app)
       .get("/api/ai/ping")
-      .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
+      .set("Cookie", cookieFor(demoUsers.citizen.id, "CITIZEN"));
 
     expect(res.status).toBe(403);
   });
@@ -64,7 +53,20 @@ describe("ai HTTP", () => {
   it("returns 200 with LLM response for admin", async () => {
     const res = await request(app)
       .get("/api/ai/ping")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      status: "ok",
+      model: "openai/gpt-oss-20b",
+      response: "pong",
+    });
+  });
+
+  it("returns 200 with LLM response for tech lead", async () => {
+    const res = await request(app)
+      .get("/api/ai/ping")
+      .set("Cookie", cookieFor(demoUsers.techLead.id, "TECH_LEAD"));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
@@ -84,7 +86,7 @@ describe("ai HTTP", () => {
 
     const res = await request(app)
       .get("/api/ai/ping")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
 
     expect(res.status).toBe(503);
     expect(res.body).toEqual({

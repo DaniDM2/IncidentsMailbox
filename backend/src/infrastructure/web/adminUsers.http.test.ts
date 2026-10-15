@@ -2,8 +2,10 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { JwtTokenService } from "../auth/JwtTokenService.js";
+import type { Role } from "../../domain/entities/User.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { demoUsers, seedDemoUsers } from "../../test/users.js";
 
 const JWT_SECRET = "test-secret-for-admin-users";
 
@@ -17,20 +19,7 @@ describe("admin users HTTP", () => {
     tokens = new JwtTokenService(JWT_SECRET);
     const passwords = new FakePasswordHasher();
 
-    users.seed({
-      id: "admin-1",
-      email: "admin@mailbox.local",
-      name: "Admin",
-      role: "ADMIN",
-      passwordHash: "hashed:admin123",
-    });
-    users.seed({
-      id: "citizen-1",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-      passwordHash: "hashed:ciudadano123",
-    });
+    seedDemoUsers(users, ["admin", "citizen", "techLead"]);
 
     app = createApp({
       userRepository: users,
@@ -39,7 +28,7 @@ describe("admin users HTTP", () => {
     });
   });
 
-  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN" | "TECHNICIAN") {
+  function cookieFor(userId: string, role: Role) {
     const token = tokens.sign({ sub: userId, role });
     return [`mailbox_token=${token}`];
   }
@@ -52,26 +41,33 @@ describe("admin users HTTP", () => {
   it("returns 403 for non-admin", async () => {
     const res = await request(app)
       .get("/api/admin/users")
-      .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
+      .set("Cookie", cookieFor(demoUsers.citizen.id, "CITIZEN"));
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 403 for tech lead", async () => {
+    const res = await request(app)
+      .get("/api/admin/users")
+      .set("Cookie", cookieFor(demoUsers.techLead.id, "TECH_LEAD"));
     expect(res.status).toBe(403);
   });
 
   it("lists users for admin", async () => {
     const res = await request(app)
       .get("/api/admin/users")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: "admin-1",
-          email: "admin@mailbox.local",
+          id: demoUsers.admin.id,
+          email: demoUsers.admin.email,
           role: "ADMIN",
         }),
         expect.objectContaining({
-          id: "citizen-1",
-          email: "ciudadano@mailbox.local",
+          id: demoUsers.citizen.id,
+          email: demoUsers.citizen.email,
           role: "CITIZEN",
         }),
       ]),
@@ -80,13 +76,13 @@ describe("admin users HTTP", () => {
   });
 
   it("creates, updates and deletes a user", async () => {
-    const adminCookie = cookieFor("admin-1", "ADMIN");
+    const adminCookie = cookieFor(demoUsers.admin.id, "ADMIN");
 
     const created = await request(app)
       .post("/api/admin/users")
       .set("Cookie", adminCookie)
       .send({
-        email: "nuevo@mailbox.local",
+        email: "nuevo@nuevo.com",
         name: "Nuevo",
         password: "nuevo123",
         role: "TECHNICIAN",
@@ -94,7 +90,7 @@ describe("admin users HTTP", () => {
 
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({
-      email: "nuevo@mailbox.local",
+      email: "nuevo@nuevo.com",
       name: "Nuevo",
       role: "TECHNICIAN",
     });
@@ -120,10 +116,25 @@ describe("admin users HTTP", () => {
     expect(await users.findById(id)).toBeNull();
   });
 
+  it("creates a tech lead user", async () => {
+    const res = await request(app)
+      .post("/api/admin/users")
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"))
+      .send({
+        email: "otro-jefe@jefe.com",
+        name: "Otro Jefe",
+        password: "jefe123",
+        role: "TECH_LEAD",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.role).toBe("TECH_LEAD");
+  });
+
   it("rejects deleting own account", async () => {
     const res = await request(app)
-      .delete("/api/admin/users/admin-1")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .delete(`/api/admin/users/${demoUsers.admin.id}`)
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
 
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/own account/i);

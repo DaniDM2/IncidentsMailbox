@@ -14,6 +14,7 @@ import { UserController } from "../../application/controllers/UserController.js"
 import {
   createAuthMiddleware,
   requireAdmin,
+  requireElevated,
 } from "../../application/middleware/authMiddleware.js";
 import type { ClusterJobRepository } from "../../domain/repositories/ClusterJobRepository.js";
 import type { IncidentAttachmentRepository } from "../../domain/repositories/IncidentAttachmentRepository.js";
@@ -157,7 +158,7 @@ export function createApp(deps: AppDependencies = {}) {
     void healthController.check(req, res);
   });
 
-  api.get("/ai/ping", requireAuth, requireAdmin, (req, res) => {
+  api.get("/ai/ping", requireAuth, requireElevated, (req, res) => {
     void aiController.ping(req, res);
   });
 
@@ -201,32 +202,32 @@ export function createApp(deps: AppDependencies = {}) {
     void geocodeController.search(req, res);
   });
 
-  api.get("/clusters", requireAuth, requireAdmin, (req, res) => {
+  api.get("/clusters", requireAuth, requireElevated, (req, res) => {
     void clusterController.list(req, res);
   });
 
-  api.post("/clusters/recluster", requireAuth, requireAdmin, (req, res) => {
+  api.post("/clusters/recluster", requireAuth, requireElevated, (req, res) => {
     void clusterController.recluster(req, res);
   });
 
-  api.get("/clusters/jobs/:id", requireAuth, requireAdmin, (req, res) => {
+  api.get("/clusters/jobs/:id", requireAuth, requireElevated, (req, res) => {
     void clusterController.getJob(req, res);
   });
 
-  api.post("/clusters/:id/members", requireAuth, requireAdmin, (req, res) => {
+  api.post("/clusters/:id/members", requireAuth, requireElevated, (req, res) => {
     void clusterController.addMember(req, res);
   });
 
   api.delete(
     "/clusters/:id/members/:incidentId",
     requireAuth,
-    requireAdmin,
+    requireElevated,
     (req, res) => {
       void clusterController.removeMember(req, res);
     },
   );
 
-  api.post("/incidents/classify", requireAuth, requireAdmin, (req, res) => {
+  api.post("/incidents/classify", requireAuth, requireElevated, (req, res) => {
     void incidentController.classifyBulk(req, res);
   });
 

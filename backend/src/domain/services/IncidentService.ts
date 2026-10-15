@@ -16,7 +16,14 @@ import {
   ValidationError,
 } from "../errors.js";
 import { isWithinMirandaBounds } from "../mirandaBounds.js";
-import { toPublicUser, type PublicUser, type Role } from "../entities/User.js";
+import {
+  hasElevatedPrivileges,
+  isAssignableStaff,
+  isStaff,
+  toPublicUser,
+  type PublicUser,
+  type Role,
+} from "../entities/User.js";
 import type { IncidentAttachmentRepository } from "../repositories/IncidentAttachmentRepository.js";
 import type { IncidentCategoryRepository } from "../repositories/IncidentCategoryRepository.js";
 import type {
@@ -167,7 +174,7 @@ export class IncidentService {
     const coordinates = validateCoordinates(data.latitude, data.longitude);
 
     let reporterId = actor.userId;
-    if (actor.role === "ADMIN" && data.reporterId) {
+    if (hasElevatedPrivileges(actor.role) && data.reporterId) {
       reporterId = data.reporterId;
     }
 
@@ -177,7 +184,7 @@ export class IncidentService {
     }
 
     let assigneeId: string | null = null;
-    if (actor.role === "ADMIN" && data.assigneeId) {
+    if (hasElevatedPrivileges(actor.role) && data.assigneeId) {
       assigneeId = data.assigneeId;
       await this.assertValidAssignee(assigneeId);
     }
@@ -187,7 +194,7 @@ export class IncidentService {
     const adminSetsPriority = data.priority !== undefined;
 
     if (adminSetsCategory || adminSetsPriority) {
-      if (actor.role !== "ADMIN") {
+      if (!hasElevatedPrivileges(actor.role)) {
         throw new ForbiddenError(
           adminSetsCategory
             ? "Only admins can set category on create"
@@ -263,7 +270,7 @@ export class IncidentService {
       status: "classified" | "failed" | "skipped";
     }>;
   }> {
-    if (actor.role !== "ADMIN") {
+    if (!hasElevatedPrivileges(actor.role)) {
       throw new ForbiddenError("Only admins can classify incidents");
     }
 
@@ -326,7 +333,7 @@ export class IncidentService {
   }
 
   async listAssignees(actor: Actor): Promise<PublicUser[]> {
-    if (actor.role !== "TECHNICIAN" && actor.role !== "ADMIN") {
+    if (!isStaff(actor.role)) {
       throw new ForbiddenError();
     }
     if (actor.role === "TECHNICIAN") {
@@ -336,7 +343,11 @@ export class IncidentService {
       }
       return [toPublicUser(technician)];
     }
-    const users = await this.users.listByRoles(["TECHNICIAN", "ADMIN"]);
+    const users = await this.users.listByRoles([
+      "TECHNICIAN",
+      "TECH_LEAD",
+      "ADMIN",
+    ]);
     return users.map(toPublicUser);
   }
 
@@ -547,7 +558,7 @@ export class IncidentService {
   }
 
   async delete(actor: Actor, id: string): Promise<void> {
-    if (actor.role !== "ADMIN") {
+    if (!hasElevatedPrivileges(actor.role)) {
       throw new ForbiddenError("Only admins can delete incidents");
     }
 
@@ -664,7 +675,7 @@ export class IncidentService {
   }
 
   private assertCanManageAttachments(actor: Actor, reporterId: string): void {
-    if (actor.role === "ADMIN") return;
+    if (hasElevatedPrivileges(actor.role)) return;
     if (actor.role === "CITIZEN" && actor.userId === reporterId) return;
     throw new ForbiddenError();
   }
@@ -697,7 +708,7 @@ export class IncidentService {
     if (
       incident.status === "CLOSED" &&
       next !== "CLOSED" &&
-      actor.role !== "ADMIN"
+      !hasElevatedPrivileges(actor.role)
     ) {
       throw new ForbiddenError("Only admins can reopen closed incidents");
     }
@@ -740,11 +751,11 @@ export class IncidentService {
     incidentId: string,
     title: string,
   ): Promise<void> {
-    const admins = await this.users.listByRoles(["ADMIN"]);
-    for (const admin of admins) {
-      if (admin.id === actorUserId) continue;
+    const recipients = await this.users.listByRoles(["ADMIN", "TECH_LEAD"]);
+    for (const recipient of recipients) {
+      if (recipient.id === actorUserId) continue;
       await this.notifications.create({
-        userId: admin.id,
+        userId: recipient.id,
         type: "INCIDENT_RESOLVED",
         incidentId,
         message: `La incidencia «${title}» ha sido resuelta`,
@@ -781,7 +792,7 @@ export class IncidentService {
     if (!assignee) {
       throw new NotFoundError("Assignee not found");
     }
-    if (assignee.role !== "TECHNICIAN" && assignee.role !== "ADMIN") {
+    if (!isAssignableStaff(assignee.role)) {
       throw new ValidationError("Assignee must be a technician or admin");
     }
   }

@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../components/Toast";
 import { AdminUsersPage } from "./AdminUsersPage";
+import { demoUsers } from "../test/users";
 
 const listUsers = vi.fn();
 const createUser = vi.fn();
@@ -17,13 +18,6 @@ vi.mock("../services/users", () => ({
   deleteUser: (...args: unknown[]) => deleteUser(...args),
 }));
 
-const admin = {
-  id: "admin-1",
-  email: "admin@mailbox.local",
-  name: "Admin",
-  role: "ADMIN" as const,
-};
-
 describe("AdminUsersPage", () => {
   beforeEach(() => {
     listUsers.mockReset();
@@ -32,19 +26,31 @@ describe("AdminUsersPage", () => {
     deleteUser.mockReset();
     listUsers.mockResolvedValue([
       {
-        id: "citizen-1",
-        email: "ciudadano@mailbox.local",
-        name: "Ciudadano",
+        id: demoUsers.citizen.id,
+        email: demoUsers.citizen.email,
+        name: demoUsers.citizen.name,
         role: "CITIZEN",
       },
     ]);
+  });
+
+  it("redirects tech lead away from user management", () => {
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <AdminUsersPage user={demoUsers.techLead} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    expect(listUsers).not.toHaveBeenCalled();
   });
 
   it("lists users and creates a new one", async () => {
     const user = userEvent.setup();
     createUser.mockResolvedValue({
       id: "new-1",
-      email: "nuevo@mailbox.local",
+      email: "nuevo@nuevo.com",
       name: "Nuevo",
       role: "TECHNICIAN",
     });
@@ -52,26 +58,26 @@ describe("AdminUsersPage", () => {
     render(
       <MemoryRouter>
         <ToastProvider>
-          <AdminUsersPage user={admin} />
+          <AdminUsersPage user={demoUsers.admin} />
         </ToastProvider>
       </MemoryRouter>,
     );
 
     expect(
       await screen.findByText((content) =>
-        content.includes("ciudadano@mailbox.local"),
+        content.includes(demoUsers.citizen.email),
       ),
     ).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/nombre/i), "Nuevo");
-    await user.type(screen.getByLabelText(/email/i), "nuevo@mailbox.local");
+    await user.type(screen.getByLabelText(/email/i), "nuevo@nuevo.com");
     await user.type(screen.getByLabelText(/^contraseña/i), "nuevo123");
     await user.selectOptions(screen.getByLabelText(/^rol/i), "TECHNICIAN");
     await user.click(screen.getByRole("button", { name: /crear usuario/i }));
 
     await waitFor(() => {
       expect(createUser).toHaveBeenCalledWith({
-        email: "nuevo@mailbox.local",
+        email: "nuevo@nuevo.com",
         name: "Nuevo",
         password: "nuevo123",
         role: "TECHNICIAN",
@@ -86,8 +92,45 @@ describe("AdminUsersPage", () => {
 
     expect(
       await screen.findByText((content) =>
-        content.includes("nuevo@mailbox.local"),
+        content.includes("nuevo@nuevo.com"),
       ),
     ).toBeInTheDocument();
+  });
+
+  it("can create a tech lead user", async () => {
+    const user = userEvent.setup();
+    createUser.mockResolvedValue({
+      id: "new-lead",
+      email: "otro@jefe.com",
+      name: "Otro Jefe",
+      role: "TECH_LEAD",
+    });
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <AdminUsersPage user={demoUsers.admin} />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText((content) =>
+      content.includes(demoUsers.citizen.email),
+    );
+
+    await user.type(screen.getByLabelText(/nombre/i), "Otro Jefe");
+    await user.type(screen.getByLabelText(/email/i), "otro@jefe.com");
+    await user.type(screen.getByLabelText(/^contraseña/i), "jefe123");
+    await user.selectOptions(screen.getByLabelText(/^rol/i), "TECH_LEAD");
+    await user.click(screen.getByRole("button", { name: /crear usuario/i }));
+
+    await waitFor(() => {
+      expect(createUser).toHaveBeenCalledWith({
+        email: "otro@jefe.com",
+        name: "Otro Jefe",
+        password: "jefe123",
+        role: "TECH_LEAD",
+      });
+    });
   });
 });

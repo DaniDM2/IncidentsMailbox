@@ -10,6 +10,8 @@ import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentC
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { demoUsers, seedDemoUsers } from "../../test/users.js";
+import type { Role } from "../../domain/entities/User.js";
 
 const JWT_SECRET = "test-secret-for-incidents";
 
@@ -34,27 +36,7 @@ describe("incidents HTTP", () => {
     llm = new FakeLlmService("pong", false);
     tokens = new JwtTokenService(JWT_SECRET);
 
-    users.seed({
-      id: "citizen-1",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-      passwordHash: "hashed:ciudadano123",
-    });
-    users.seed({
-      id: "tech-1",
-      email: "tecnico@mailbox.local",
-      name: "Técnico",
-      role: "TECHNICIAN",
-      passwordHash: "hashed:tecnico123",
-    });
-    users.seed({
-      id: "admin-1",
-      email: "admin@mailbox.local",
-      name: "Admin",
-      role: "ADMIN",
-      passwordHash: "hashed:admin123",
-    });
+    seedDemoUsers(users);
 
     app = createApp({
       userRepository: users,
@@ -69,7 +51,7 @@ describe("incidents HTTP", () => {
     });
   });
 
-  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN" | "TECHNICIAN") {
+  function cookieFor(userId: string, role: Role) {
     const token = tokens.sign({ sub: userId, role });
     return [`mailbox_token=${token}`];
   }

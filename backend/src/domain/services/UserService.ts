@@ -11,7 +11,12 @@ import {
 import type { UserRepository } from "../repositories/UserRepository.js";
 import type { PasswordHasher } from "./PasswordHasher.js";
 
-const ROLES: readonly Role[] = ["CITIZEN", "TECHNICIAN", "ADMIN"];
+const ROLES: readonly Role[] = [
+  "CITIZEN",
+  "TECHNICIAN",
+  "TECH_LEAD",
+  "ADMIN",
+];
 
 export type CreateUserData = {
   email: string;

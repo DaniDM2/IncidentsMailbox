@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { IncidentClustersSection } from "../components/IncidentClustersSection";
 import { IncidentsTable } from "../components/IncidentsTable";
 import { Pagination } from "../components/Pagination";
-import type { AuthUser } from "../services/auth";
+import { hasElevatedPrivileges, type AuthUser } from "../services/auth";
 import {
   classifyIncidents,
   listAssignees,
@@ -52,8 +52,9 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [classifying, setClassifying] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const canCreate = user.role === "CITIZEN" || user.role === "ADMIN";
-  const isAdmin = user.role === "ADMIN";
+  const canCreate =
+    user.role === "CITIZEN" || hasElevatedPrivileges(user.role);
+  const isAdmin = hasElevatedPrivileges(user.role);
   const canSeePriority = user.role !== "CITIZEN";
   const [reloadKey, setReloadKey] = useState(0);
 

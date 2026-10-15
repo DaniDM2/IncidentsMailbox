@@ -12,19 +12,25 @@ const prisma = new PrismaClient();
 
 const users = [
   {
-    email: "ciudadano@mailbox.local",
+    email: "ciudadano@ciudadano.com",
     password: "ciudadano123",
     name: "Ciudadano Demo",
     role: Role.CITIZEN,
   },
   {
-    email: "tecnico@mailbox.local",
+    email: "tecnico@tecnico.com",
     password: "tecnico123",
     name: "Técnico Demo",
     role: Role.TECHNICIAN,
   },
   {
-    email: "admin@mailbox.local",
+    email: "jefe@jefe.com",
+    password: "jefe123",
+    name: "Jefe Técnico Demo",
+    role: Role.TECH_LEAD,
+  },
+  {
+    email: "admin@admin.com",
     password: "admin123",
     name: "Admin Demo",
     role: Role.ADMIN,
@@ -367,8 +373,8 @@ async function main() {
     seededCategories[category.slug] = row.id;
   }
 
-  const citizenId = seededUsers["ciudadano@mailbox.local"];
-  const technicianId = seededUsers["tecnico@mailbox.local"];
+  const citizenId = seededUsers["ciudadano@ciudadano.com"];
+  const technicianId = seededUsers["tecnico@tecnico.com"];
   const lightingCategoryId = seededCategories["lighting"];
   const wasteCategoryId = seededCategories["waste"];
 
@@ -546,7 +552,7 @@ async function main() {
     [
       "Seed OK.",
       "Clusters demo: 6 baches (Calle Mayor), 5 farolas (Plaza de España), 5 residuos (Paseo Estación).",
-      "Login admin@mailbox.local / admin123 → Incidencias → Reagrupar con IA.",
+      "Login admin@admin.com / admin123 → Incidencias → Reagrupar con IA.",
     ].join("\n"),
   );
 }

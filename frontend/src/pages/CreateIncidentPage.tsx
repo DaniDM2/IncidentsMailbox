@@ -10,7 +10,11 @@ import { AddressAutocomplete } from "../components/AddressAutocomplete";
 import { FormLabel } from "../components/FormLabel";
 import { IncidentMap } from "../components/IncidentMap";
 import { useToast } from "../components/Toast";
-import type { AuthUser } from "../services/auth";
+import {
+  canManageUsers,
+  hasElevatedPrivileges,
+  type AuthUser,
+} from "../services/auth";
 import { reverseGeocode, type GeocodedAddress } from "../services/geocode";
 import {
   createIncident,
@@ -48,8 +52,9 @@ const emptyForm: FormState = {
 
 export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   const navigate = useNavigate();
-  const isAdmin = user.role === "ADMIN";
-  const canCreate = user.role === "CITIZEN" || isAdmin;
+  const isElevated = hasElevatedPrivileges(user.role);
+  const canPickReporter = canManageUsers(user.role);
+  const canCreate = user.role === "CITIZEN" || isElevated;
   const [form, setForm] = useState<FormState>(emptyForm);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
@@ -66,11 +71,14 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   }, []);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isElevated) return;
 
     let cancelled = false;
 
-    void Promise.all([listUsers(), listAssignees()])
+    void Promise.all([
+      canPickReporter ? listUsers() : Promise.resolve([] as ManagedUser[]),
+      listAssignees(),
+    ])
       .then(([userList, assigneeList]) => {
         if (!cancelled) {
           setUsers(userList);
@@ -90,7 +98,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [isAdmin]);
+  }, [isElevated, canPickReporter]);
 
   if (!canCreate) {
     return <Navigate to={user.role === "CITIZEN" ? "/" : "/incidents"} replace />;
@@ -145,8 +153,12 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
         address: form.address,
         latitude: hasLat ? Number(latitude) : null,
         longitude: hasLng ? Number(longitude) : null,
-        ...(isAdmin && form.reporterId ? { reporterId: form.reporterId } : {}),
-        ...(isAdmin && form.assigneeId ? { assigneeId: form.assigneeId } : {}),
+        ...(canPickReporter && form.reporterId
+          ? { reporterId: form.reporterId }
+          : {}),
+        ...(isElevated && form.assigneeId
+          ? { assigneeId: form.assigneeId }
+          : {}),
       });
 
       for (const file of photos) {
@@ -301,7 +313,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
           />
         </div>
 
-        {isAdmin && (
+        {isElevated && (
           <div className="grid gap-3 sm:grid-cols-2">
             <FormLabel label="Latitud (opcional)">
               <input
@@ -372,24 +384,26 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
           )}
         </div>
 
-        {isAdmin && (
+        {isElevated && (
           <>
-            <FormLabel label="Reportador (opcional)">
-              <select
-                value={form.reporterId}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, reporterId: e.target.value }))
-                }
-                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
-              >
-                <option value="">Yo (admin)</option>
-                {users.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} ({item.email})
-                  </option>
-                ))}
-              </select>
-            </FormLabel>
+            {canPickReporter && (
+              <FormLabel label="Reportador (opcional)">
+                <select
+                  value={form.reporterId}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, reporterId: e.target.value }))
+                  }
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)]"
+                >
+                  <option value="">Yo (admin)</option>
+                  {users.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.email})
+                    </option>
+                  ))}
+                </select>
+              </FormLabel>
+            )}
             <FormLabel label="Técnico asignado (opcional)">
               <select
                 value={form.assigneeId}

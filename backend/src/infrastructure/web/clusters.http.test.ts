@@ -12,7 +12,9 @@ import { InMemoryIncidentClusterRepository } from "../../test/InMemoryIncidentCl
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { demoUsers, seedDemoUsers } from "../../test/users.js";
 import type { Incident } from "../../domain/entities/Incident.js";
+import type { Role } from "../../domain/entities/User.js";
 
 const JWT_SECRET = "test-secret-for-clusters";
 
@@ -52,20 +54,7 @@ describe("clusters HTTP", () => {
     tokens = new JwtTokenService(JWT_SECRET);
     pendingWork = [];
 
-    users.seed({
-      id: "citizen-1",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-      passwordHash: "hashed:ciudadano123",
-    });
-    users.seed({
-      id: "admin-1",
-      email: "admin@mailbox.local",
-      name: "Admin",
-      role: "ADMIN",
-      passwordHash: "hashed:admin123",
-    });
+    seedDemoUsers(users, ["citizen", "admin", "techLead"]);
 
     const now = new Date("2026-09-01T10:00:00.000Z");
     for (const id of ["i1", "i2", "i3", "i4", "i5"]) {
@@ -112,7 +101,7 @@ describe("clusters HTTP", () => {
     });
   });
 
-  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN") {
+  function cookieFor(userId: string, role: Role) {
     const token = tokens.sign({ sub: userId, role });
     return [`mailbox_token=${token}`];
   }
@@ -128,7 +117,7 @@ describe("clusters HTTP", () => {
   it("returns 403 for non-admin list", async () => {
     const res = await request(app)
       .get("/api/clusters")
-      .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
+      .set("Cookie", cookieFor(demoUsers.citizen.id, "CITIZEN"));
 
     expect(res.status).toBe(403);
   });
@@ -146,7 +135,7 @@ describe("clusters HTTP", () => {
 
     const res = await request(app)
       .get("/api/clusters")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
 
     expect(res.status).toBe(200);
     expect(res.body.items).toHaveLength(1);
@@ -154,12 +143,31 @@ describe("clusters HTTP", () => {
     expect(res.body.items[0].memberCount).toBe(2);
   });
 
+  it("lists clusters for tech lead", async () => {
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Resumen jefe",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i1", "i2"],
+    );
+
+    const res = await request(app)
+      .get("/api/clusters")
+      .set("Cookie", cookieFor(demoUsers.techLead.id, "TECH_LEAD"));
+
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+  });
+
   it("returns 503 when reclustering without LLM", async () => {
     llm.setAvailable(false);
 
     const res = await request(app)
       .post("/api/clusters/recluster")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"))
       .send({});
 
     expect(res.status).toBe(503);
@@ -168,7 +176,7 @@ describe("clusters HTTP", () => {
   it("enqueues recluster and completes job", async () => {
     const res = await request(app)
       .post("/api/clusters/recluster")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"))
       .send({ incidentIds: ["i1", "i2", "i3", "i4", "i5"] });
 
     expect(res.status).toBe(202);
@@ -178,7 +186,7 @@ describe("clusters HTTP", () => {
 
     const job = await request(app)
       .get(`/api/clusters/jobs/${res.body.id}`)
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
 
     expect(job.status).toBe(200);
     expect(job.body.status).toBe("COMPLETED");
@@ -186,7 +194,7 @@ describe("clusters HTTP", () => {
 
     const list = await request(app)
       .get("/api/clusters")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
 
     expect(list.body.items).toHaveLength(1);
   });
@@ -205,7 +213,7 @@ describe("clusters HTTP", () => {
 
     const added = await request(app)
       .post("/api/clusters/c1/members")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"))
       .send({ incidentId: "i5" });
 
     expect(added.status).toBe(200);
@@ -214,7 +222,7 @@ describe("clusters HTTP", () => {
 
     const removed = await request(app)
       .delete("/api/clusters/c1/members/i5")
-      .set("Cookie", cookieFor("admin-1", "ADMIN"));
+      .set("Cookie", cookieFor(demoUsers.admin.id, "ADMIN"));
 
     expect(removed.status).toBe(200);
     expect(removed.body.memberCount).toBe(4);

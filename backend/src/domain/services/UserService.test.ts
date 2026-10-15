@@ -53,6 +53,19 @@ describe("UserService", () => {
     expect(stored?.passwordHash).toBe("hashed:secret123");
   });
 
+  it("creates a tech lead user", async () => {
+    const { service } = setup();
+
+    const created = await service.create({
+      email: "jefe@example.com",
+      name: "Jefe",
+      password: "jefe123",
+      role: "TECH_LEAD",
+    });
+
+    expect(created.role).toBe("TECH_LEAD");
+  });
+
   it("rejects duplicate email on create", async () => {
     const { service, users } = setup();
     users.seed({

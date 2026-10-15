@@ -8,7 +8,12 @@ import {
 import { UserService } from "../../domain/services/UserService.js";
 import type { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
-const ROLES: readonly Role[] = ["CITIZEN", "TECHNICIAN", "ADMIN"];
+const ROLES: readonly Role[] = [
+  "CITIZEN",
+  "TECHNICIAN",
+  "TECH_LEAD",
+  "ADMIN",
+];
 
 function parseRole(value: unknown): Role | undefined {
   if (typeof value !== "string") return undefined;

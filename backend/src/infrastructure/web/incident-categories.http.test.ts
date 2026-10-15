@@ -5,6 +5,8 @@ import { JwtTokenService } from "../auth/JwtTokenService.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
+import { seedDemoUsers } from "../../test/users.js";
+import type { Role } from "../../domain/entities/User.js";
 
 const JWT_SECRET = "test-secret-for-categories";
 
@@ -19,13 +21,7 @@ describe("incident categories HTTP", () => {
     categories = new InMemoryIncidentCategoryRepository();
     tokens = new JwtTokenService(JWT_SECRET);
 
-    users.seed({
-      id: "citizen-1",
-      email: "ciudadano@mailbox.local",
-      name: "Ciudadano",
-      role: "CITIZEN",
-      passwordHash: "hashed:ciudadano123",
-    });
+    seedDemoUsers(users, ["citizen"]);
 
     const now = new Date();
     categories.seed({
@@ -44,7 +40,7 @@ describe("incident categories HTTP", () => {
     });
   });
 
-  function cookieFor(userId: string, role: "ADMIN" | "CITIZEN" | "TECHNICIAN") {
+  function cookieFor(userId: string, role: Role) {
     const token = tokens.sign({ sub: userId, role });
     return [`mailbox_token=${token}`];
   }

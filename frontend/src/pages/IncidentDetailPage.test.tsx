@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../components/Toast";
 import { IncidentDetailPage } from "./IncidentDetailPage";
+import { demoUsers } from "../test/users";
 
 const getIncident = vi.fn();
 const listAssignees = vi.fn();
@@ -56,26 +57,7 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-const technician = {
-  id: "tech-1",
-  email: "tecnico@mailbox.local",
-  name: "Técnico",
-  role: "TECHNICIAN" as const,
-};
-
-const citizen = {
-  id: "citizen-1",
-  email: "ciudadano@mailbox.local",
-  name: "Ciudadano",
-  role: "CITIZEN" as const,
-};
-
-const admin = {
-  id: "admin-1",
-  email: "admin@mailbox.local",
-  name: "Admin",
-  role: "ADMIN" as const,
-};
+const { technician, citizen, admin } = demoUsers;
 
 const incident = {
   id: "i1",
@@ -131,7 +113,7 @@ describe("IncidentDetailPage", () => {
     listAssignees.mockResolvedValue([
       {
         id: "tech-1",
-        email: "tecnico@mailbox.local",
+        email: "tecnico@tecnico.com",
         name: "Técnico",
         role: "TECHNICIAN",
       },

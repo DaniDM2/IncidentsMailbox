@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppHeader } from "./AppHeader";
+import { demoUsers } from "../test/users";
 
 const logout = vi.fn();
 const listNotifications = vi.fn();
@@ -32,15 +33,7 @@ describe("AppHeader", () => {
   it("shows manage users link for admin", () => {
     render(
       <MemoryRouter>
-        <AppHeader
-          user={{
-            id: "1",
-            email: "admin@mailbox.local",
-            name: "Admin",
-            role: "ADMIN",
-          }}
-          onLoggedOut={onLoggedOut}
-        />
+        <AppHeader user={demoUsers.admin} onLoggedOut={onLoggedOut} />
       </MemoryRouter>,
     );
 
@@ -56,18 +49,26 @@ describe("AppHeader", () => {
     ).toHaveAttribute("href", "/");
   });
 
+  it("shows incidents but hides manage users for tech lead", () => {
+    render(
+      <MemoryRouter>
+        <AppHeader user={demoUsers.techLead} onLoggedOut={onLoggedOut} />
+      </MemoryRouter>,
+    );
+
+    const nav = screen.getByRole("navigation", { name: /funcionalidades/i });
+    expect(
+      within(nav).getByRole("link", { name: /incidencias/i }),
+    ).toHaveAttribute("href", "/incidents");
+    expect(
+      screen.queryByRole("link", { name: /gestionar usuarios/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows report link for citizen and hides staff links", () => {
     render(
       <MemoryRouter>
-        <AppHeader
-          user={{
-            id: "2",
-            email: "ciudadano@mailbox.local",
-            name: "Ciudadano",
-            role: "CITIZEN",
-          }}
-          onLoggedOut={onLoggedOut}
-        />
+        <AppHeader user={demoUsers.citizen} onLoggedOut={onLoggedOut} />
       </MemoryRouter>,
     );
 
@@ -92,15 +93,7 @@ describe("AppHeader", () => {
 
     render(
       <MemoryRouter>
-        <AppHeader
-          user={{
-            id: "1",
-            email: "admin@mailbox.local",
-            name: "Admin",
-            role: "ADMIN",
-          }}
-          onLoggedOut={onLoggedOut}
-        />
+        <AppHeader user={demoUsers.admin} onLoggedOut={onLoggedOut} />
       </MemoryRouter>,
     );
 
@@ -124,15 +117,7 @@ describe("AppHeader", () => {
 
     render(
       <MemoryRouter>
-        <AppHeader
-          user={{
-            id: "tech-1",
-            email: "tecnico@mailbox.local",
-            name: "Técnico",
-            role: "TECHNICIAN",
-          }}
-          onLoggedOut={onLoggedOut}
-        />
+        <AppHeader user={demoUsers.technician} onLoggedOut={onLoggedOut} />
       </MemoryRouter>,
     );
 
@@ -145,15 +130,7 @@ describe("AppHeader", () => {
   it("shows notification bell for citizen", async () => {
     render(
       <MemoryRouter>
-        <AppHeader
-          user={{
-            id: "2",
-            email: "ciudadano@mailbox.local",
-            name: "Ciudadano",
-            role: "CITIZEN",
-          }}
-          onLoggedOut={onLoggedOut}
-        />
+        <AppHeader user={demoUsers.citizen} onLoggedOut={onLoggedOut} />
       </MemoryRouter>,
     );
 

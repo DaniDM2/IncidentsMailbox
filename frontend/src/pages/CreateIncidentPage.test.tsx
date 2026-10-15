@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../components/Toast";
 import { CreateIncidentPage } from "./CreateIncidentPage";
+import { demoUsers } from "../test/users";
 
 const createIncident = vi.fn();
 const uploadIncidentAttachment = vi.fn();
@@ -52,19 +53,7 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-const citizen = {
-  id: "citizen-1",
-  email: "ciudadano@mailbox.local",
-  name: "Ciudadano",
-  role: "CITIZEN" as const,
-};
-
-const admin = {
-  id: "admin-1",
-  email: "admin@mailbox.local",
-  name: "Admin",
-  role: "ADMIN" as const,
-};
+const { citizen, admin } = demoUsers;
 
 describe("CreateIncidentPage", () => {
   beforeEach(() => {

@@ -1,5 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
-import type { PublicUser } from "../../domain/entities/User.js";
+import {
+  canManageUsers,
+  hasElevatedPrivileges,
+  type PublicUser,
+} from "../../domain/entities/User.js";
 import type { TokenService } from "../../domain/services/TokenService.js";
 
 export const AUTH_COOKIE = "mailbox_token";
@@ -39,7 +43,23 @@ export function requireAdmin(
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-  if (req.auth.role !== "ADMIN") {
+  if (!canManageUsers(req.auth.role)) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  next();
+}
+
+export function requireElevated(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!req.auth) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  if (!hasElevatedPrivileges(req.auth.role)) {
     res.status(403).json({ error: "Forbidden" });
     return;
   }

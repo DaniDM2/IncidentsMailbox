@@ -17,7 +17,7 @@ import {
 import type { ClusterJobRepository } from "../repositories/ClusterJobRepository.js";
 import type { IncidentClusterRepository } from "../repositories/IncidentClusterRepository.js";
 import type { IncidentRepository } from "../repositories/IncidentRepository.js";
-import type { Role } from "../entities/User.js";
+import { hasElevatedPrivileges, type Role } from "../entities/User.js";
 import {
   IncidentClusteringService,
   MAX_RECLUSTER_INCIDENTS,
@@ -311,7 +311,7 @@ export class IncidentClusterService {
   }
 
   private assertAdmin(actor: ClusterActor): void {
-    if (actor.role !== "ADMIN") {
+    if (!hasElevatedPrivileges(actor.role)) {
       throw new ForbiddenError("Only admins can manage incident clusters");
     }
   }
