@@ -121,6 +121,52 @@ describe("NotificationBell", () => {
     ).toBeInTheDocument();
   });
 
+  it("hides mark all read when there are 2 or fewer unread", async () => {
+    const user = userEvent.setup();
+    listNotifications.mockResolvedValue([
+      sampleNotification,
+      { ...sampleNotification, id: "n2", incidentId: "i2" },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "2 notificaciones sin leer" }),
+    );
+
+    expect(await screen.findByText("2 sin leer")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Marcar todas como leídas" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows mark all read when there are more than 2 unread", async () => {
+    const user = userEvent.setup();
+    listNotifications.mockResolvedValue([
+      sampleNotification,
+      { ...sampleNotification, id: "n2", incidentId: "i2" },
+      { ...sampleNotification, id: "n3", incidentId: "i3" },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "3 notificaciones sin leer" }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Marcar todas como leídas" }),
+    ).toBeInTheDocument();
+  });
+
   it("closes panel with close button", async () => {
     const user = userEvent.setup();
 

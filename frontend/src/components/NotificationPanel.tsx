@@ -53,13 +53,15 @@ export function NotificationPanel({
           <span className="text-sm text-[var(--muted)]">
             {unreadCount} sin leer
           </span>
-          <button
-            type="button"
-            onClick={() => void onMarkAllRead()}
-            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
-          >
-            Marcar todas como leídas
-          </button>
+          {unreadCount > 2 && (
+            <button
+              type="button"
+              onClick={() => void onMarkAllRead()}
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
+            >
+              Marcar todas como leídas
+            </button>
+          )}
         </div>
       )}
 
