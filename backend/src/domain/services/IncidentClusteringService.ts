@@ -57,7 +57,7 @@ export class IncidentClusteringService {
             "Reply with a single JSON object only. No markdown fences, no commentary.",
             "Exact shape:",
             '{"groups":[{"incidentIds":["id1","id2","id3","id4","id5"],"summary":"Breve párrafo en español"}]}',
-            "summary must be a short Spanish paragraph covering: what happens, where, how many affected, and time range.",
+            "summary must be a short Spanish paragraph covering: what happens, where, how many affected, and time range. (max ~25 words)",
             "incidentIds must be a flat array of id strings from the list (never objects).",
             "Use only incident ids from the provided list. Omit groups smaller than 5.",
             'If nothing clusters, return {"groups":[]}.',

@@ -40,6 +40,7 @@ export function IncidentClustersSection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackTone, setFeedbackTone] = useState<"info" | "error">("info");
   const [reclustering, setReclustering] = useState(false);
   const [busyClusterId, setBusyClusterId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -79,6 +80,7 @@ export function IncidentClustersSection({
   async function handleRecluster() {
     setReclustering(true);
     setFeedback(null);
+    setFeedbackTone("info");
     setError(null);
 
     try {
@@ -91,9 +93,11 @@ export function IncidentClustersSection({
         maxAttempts: 90,
       });
       if (done.status === "FAILED") {
+        setFeedbackTone("error");
         setFeedback(done.error ?? "El reagrupado falló");
       } else {
         const created = done.result?.created ?? 0;
+        setFeedbackTone("info");
         setFeedback(
           created > 0
             ? `Reagrupado completado: ${created} grupo${created === 1 ? "" : "s"} nuevo${created === 1 ? "" : "s"}.`
@@ -102,6 +106,7 @@ export function IncidentClustersSection({
         reload();
       }
     } catch (err) {
+      setFeedbackTone("error");
       setFeedback(
         err instanceof Error ? err.message : "Error al reagrupar",
       );
@@ -158,7 +163,16 @@ export function IncidentClustersSection({
       </div>
 
       {feedback && (
-        <p className="text-sm text-[var(--muted)]">{feedback}</p>
+        <p
+          className={
+            feedbackTone === "error"
+              ? "text-sm text-[var(--bad)]"
+              : "text-sm text-[var(--muted)]"
+          }
+          role={feedbackTone === "error" ? "alert" : undefined}
+        >
+          {feedback}
+        </p>
       )}
       {error && (
         <p className="text-sm text-[var(--bad)]" role="alert">

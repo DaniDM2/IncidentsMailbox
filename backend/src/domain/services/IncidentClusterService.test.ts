@@ -141,6 +141,28 @@ describe("IncidentClusterService", () => {
     );
   });
 
+  it("stores a clear rate-limit message when the LLM returns 429 TPM", async () => {
+    llm.setError(
+      new Error(
+        '429 {"error":{"message":"Rate limit reached on tokens per minute (TPM): Limit 8000","code":"rate_limit_exceeded"}}',
+      ),
+    );
+
+    const job = await service.enqueueRecluster(admin, [
+      "i1",
+      "i2",
+      "i3",
+      "i4",
+      "i5",
+    ]);
+    await flushJobs();
+
+    const done = await service.getJob(admin, job.id);
+    expect(done.status).toBe("FAILED");
+    expect(done.error).toMatch(/límite temporal de uso de la IA/i);
+    expect(done.error).toMatch(/espera un rato/i);
+  });
+
   it("adds member and regenerates summary when size reaches 5", async () => {
     clusters.seedCluster(
       {

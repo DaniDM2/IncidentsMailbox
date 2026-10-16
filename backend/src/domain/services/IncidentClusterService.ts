@@ -14,6 +14,7 @@ import {
   ServiceUnavailableError,
   ValidationError,
 } from "../errors.js";
+import { formatLlmFailureMessage } from "../llmErrors.js";
 import type { ClusterJobRepository } from "../repositories/ClusterJobRepository.js";
 import type { IncidentClusterRepository } from "../repositories/IncidentClusterRepository.js";
 import type { IncidentRepository } from "../repositories/IncidentRepository.js";
@@ -258,11 +259,9 @@ export class IncidentClusterService {
         completedAt: new Date(),
       });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Recluster failed";
       await this.jobs.update(jobId, {
         status: "FAILED",
-        error: message,
+        error: formatLlmFailureMessage(error),
         completedAt: new Date(),
       });
     }
