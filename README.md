@@ -81,7 +81,7 @@ Vite hace proxy de `/api` hacia `http://localhost:3000`.
 2. `GROQ_API_KEY` en `.env` (raíz del repo).
 3. Abre el archivo y pulsa **Send Request**.
 
-La respuesta incluye ids como `openai/gpt-oss-20b`. Ese valor debe coincidir con `GROQ_MODEL` (default de la app). Whisper, TTS y Prompt Guard no sirven para chat/clasificación.
+La respuesta incluye ids como `qwen/qwen3.8-27b`. Ese valor debe coincidir con `GROQ_MODEL` (default de la app). Whisper, TTS y Prompt Guard no sirven para chat/clasificación.
 
 Ping real de LangChain en la app: `GET /api/ai/ping` (admin + cookie).
 

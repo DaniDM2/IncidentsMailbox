@@ -26,7 +26,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-mailbox-jwt-secret-change-me}
       UPLOAD_DIR: /app/uploads
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
       NODE_ENV: production
     ports:
       - "${PORT:-3000}:3000"

@@ -45,33 +45,36 @@ export class IncidentClusteringService {
       )
       .join("\n");
 
-    try {
-      const parsed = await this.llm.invokeStructured(
-        [
-          {
-            role: "system",
-            content: [
-              "You group similar citizen incident reports for a municipal admin.",
-              "Only form groups of at least 5 incidents that clearly describe the same issue (same place/theme).",
-              "An incident may appear in more than one group if it genuinely fits.",
-              'Reply with JSON: {"groups":[{"incidentIds":["..."],"summary":"..."}]}.',
-              "summary must be a short Spanish paragraph covering: what happens, where, how many affected, and time range.",
-              "Use only incident ids from the provided list. Omit groups smaller than 5.",
-              "If nothing clusters, return {\"groups\":[]}.",
-            ].join("\n"),
-          },
-          {
-            role: "user",
-            content: `Incidents:\n${catalog}`,
-          },
-        ],
-        "incident_clustering",
-      );
+    const parsed = await this.llm.invokeStructured(
+      [
+        {
+          role: "system",
+          content: [
+            "You group similar citizen incident reports for a municipal admin.",
+            "Find EVERY distinct theme/place with at least 5 matching incidents; return multiple groups when several themes exist.",
+            "Do not stop after the first group.",
+            "An incident may appear in more than one group if it genuinely fits.",
+            "Reply with a single JSON object only. No markdown fences, no commentary.",
+            "Exact shape:",
+            '{"groups":[{"incidentIds":["id1","id2","id3","id4","id5"],"summary":"Breve párrafo en español"}]}',
+            "summary must be a short Spanish paragraph covering: what happens, where, how many affected, and time range.",
+            "incidentIds must be a flat array of id strings from the list (never objects).",
+            "Use only incident ids from the provided list. Omit groups smaller than 5.",
+            'If nothing clusters, return {"groups":[]}.',
+          ].join("\n"),
+        },
+        {
+          role: "user",
+          content: `Incidents:\n${catalog}`,
+        },
+      ],
+      "incident_clustering",
+    );
 
-      return this.parseGroups(parsed, new Set(candidates.map((c) => c.id)));
-    } catch {
-      return [];
-    }
+    return this.parseGroups(
+      normalizeClusteringPayload(parsed),
+      new Set(candidates.map((c) => c.id)),
+    );
   }
 
   async generateSummary(
@@ -212,4 +215,59 @@ export class IncidentClusteringService {
     }
     return groups;
   }
+}
+
+function extractIncidentId(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof (value as { id: unknown }).id === "string"
+  ) {
+    const id = (value as { id: string }).id.trim();
+    return id || null;
+  }
+  return null;
+}
+
+export function normalizeClusteringPayload(
+  parsed: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!Array.isArray(parsed.groups)) {
+    return parsed;
+  }
+
+  const groups = parsed.groups.map((group) => {
+    if (typeof group !== "object" || group === null) {
+      return group;
+    }
+    const raw = group as Record<string, unknown>;
+
+    let incidentIds: unknown = raw.incidentIds;
+    if (!Array.isArray(incidentIds) && Array.isArray(raw.incidents)) {
+      incidentIds = raw.incidents
+        .map(extractIncidentId)
+        .filter((id): id is string => id !== null);
+    } else if (Array.isArray(incidentIds)) {
+      incidentIds = incidentIds
+        .map(extractIncidentId)
+        .filter((id): id is string => id !== null);
+    }
+
+    let summary: unknown = raw.summary;
+    if (typeof summary !== "string" || !summary.trim()) {
+      if (typeof raw.name === "string" && raw.name.trim()) {
+        summary = raw.name.trim();
+      } else if (typeof raw.title === "string" && raw.title.trim()) {
+        summary = raw.title.trim();
+      }
+    }
+
+    return { incidentIds, summary };
+  });
+
+  return { ...parsed, groups };
 }

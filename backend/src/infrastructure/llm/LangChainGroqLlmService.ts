@@ -5,6 +5,7 @@ import type {
   LlmService,
   LlmStructuredSchema,
 } from "../../domain/services/LlmService.js";
+import { parseLlmJsonResponse } from "./parseLlmJsonResponse.js";
 import { resolveLlmStructuredSchema } from "./schemas/llmStructuredSchemas.js";
 
 export class LangChainGroqLlmService implements LlmService {
@@ -29,6 +30,9 @@ export class LangChainGroqLlmService implements LlmService {
     messages: LlmMessage[],
     options?: LlmInvokeOptions,
   ): Promise<string> {
+    // Avoid Groq response_format json_object for structured flows: this model
+    // often returns json_validate_failed with empty failed_generation.
+    // Callers that still pass responseFormat keep the option for simple pings.
     const callOptions =
       options?.responseFormat === "json_object"
         ? { response_format: { type: "json_object" as const } }
@@ -49,12 +53,7 @@ export class LangChainGroqLlmService implements LlmService {
     messages: LlmMessage[],
     schema: LlmStructuredSchema,
   ): Promise<Record<string, unknown>> {
-    const zodSchema = resolveLlmStructuredSchema(schema);
-    const structured = this.model.withStructuredOutput(zodSchema, {
-      name: schema,
-      method: "jsonMode",
-    });
-    const result = await structured.invoke(messages);
-    return result as Record<string, unknown>;
+    const text = await this.invoke(messages);
+    return parseLlmJsonResponse(text, resolveLlmStructuredSchema(schema));
   }
 }

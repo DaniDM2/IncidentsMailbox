@@ -58,7 +58,7 @@ describe("ai HTTP", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       status: "ok",
-      model: "openai/gpt-oss-20b",
+      model: "qwen/qwen3.8-27b",
       response: "pong",
     });
   });
@@ -71,7 +71,7 @@ describe("ai HTTP", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       status: "ok",
-      model: "openai/gpt-oss-20b",
+      model: "qwen/qwen3.8-27b",
       response: "pong",
     });
   });

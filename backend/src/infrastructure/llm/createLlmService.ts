@@ -2,7 +2,7 @@ import type { LlmService } from "../../domain/services/LlmService.js";
 import { LangChainGroqLlmService } from "./LangChainGroqLlmService.js";
 import { NoOpLlmService } from "./NoOpLlmService.js";
 
-const DEFAULT_MODEL = "openai/gpt-oss-20b";
+const DEFAULT_MODEL = "qwen/qwen3.8-27b";
 
 export function createLlmService(
   apiKey = process.env.GROQ_API_KEY ?? "",

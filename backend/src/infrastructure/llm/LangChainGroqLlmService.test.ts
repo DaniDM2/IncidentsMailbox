@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LangChainGroqLlmService } from "./LangChainGroqLlmService.js";
-import { incidentClassificationSchema } from "./schemas/incidentClassificationSchema.js";
 
 const invokeMock = vi.fn();
-const structuredInvokeMock = vi.fn();
 const withStructuredOutputMock = vi.fn();
 
 vi.mock("@langchain/groq", () => ({
@@ -16,21 +14,17 @@ vi.mock("@langchain/groq", () => ({
 describe("LangChainGroqLlmService", () => {
   beforeEach(() => {
     invokeMock.mockReset();
-    structuredInvokeMock.mockReset();
     withStructuredOutputMock.mockReset();
-    withStructuredOutputMock.mockReturnValue({
-      invoke: structuredInvokeMock,
-    });
   });
 
   it("reports as available", () => {
-    const service = new LangChainGroqLlmService("test-key", "openai/gpt-oss-20b");
+    const service = new LangChainGroqLlmService("test-key", "qwen/qwen3.8-27b");
     expect(service.isAvailable()).toBe(true);
   });
 
   it("returns string content from invoke", async () => {
     invokeMock.mockResolvedValue({ content: "pong" });
-    const service = new LangChainGroqLlmService("test-key", "openai/gpt-oss-20b");
+    const service = new LangChainGroqLlmService("test-key", "qwen/qwen3.8-27b");
 
     const result = await service.invoke([
       { role: "user", content: "Reply with exactly: pong" },
@@ -45,7 +39,7 @@ describe("LangChainGroqLlmService", () => {
 
   it("passes response_format when responseFormat is json_object", async () => {
     invokeMock.mockResolvedValue({ content: '{"ok":true}' });
-    const service = new LangChainGroqLlmService("test-key", "openai/gpt-oss-20b");
+    const service = new LangChainGroqLlmService("test-key", "qwen/qwen3.8-27b");
 
     await service.invoke(
       [{ role: "user", content: "Return JSON" }],
@@ -62,19 +56,21 @@ describe("LangChainGroqLlmService", () => {
     invokeMock.mockResolvedValue({
       content: [{ type: "text", text: "hello" }, " world"],
     });
-    const service = new LangChainGroqLlmService("test-key", "openai/gpt-oss-20b");
+    const service = new LangChainGroqLlmService("test-key", "qwen/qwen3.8-27b");
 
     const result = await service.invoke([{ role: "user", content: "hi" }]);
 
     expect(result).toBe("hello world");
   });
 
-  it("uses withStructuredOutput for invokeStructured", async () => {
-    structuredInvokeMock.mockResolvedValue({
-      categoryId: "cat-roads",
-      priority: "HIGH",
+  it("invokeStructured uses plain invoke then parse+Zod", async () => {
+    invokeMock.mockResolvedValue({
+      content: JSON.stringify({
+        categoryId: "cat-roads",
+        priority: "HIGH",
+      }),
     });
-    const service = new LangChainGroqLlmService("test-key", "openai/gpt-oss-20b");
+    const service = new LangChainGroqLlmService("test-key", "qwen/qwen3.8-27b");
     const messages = [{ role: "user" as const, content: "classify" }];
 
     const result = await service.invokeStructured(
@@ -82,14 +78,39 @@ describe("LangChainGroqLlmService", () => {
       "incident_classification",
     );
 
-    expect(withStructuredOutputMock).toHaveBeenCalledWith(
-      incidentClassificationSchema,
-      { name: "incident_classification", method: "jsonMode" },
-    );
-    expect(structuredInvokeMock).toHaveBeenCalledWith(messages);
+    expect(withStructuredOutputMock).not.toHaveBeenCalled();
+    expect(invokeMock).toHaveBeenCalledWith(messages, undefined);
     expect(result).toEqual({
       categoryId: "cat-roads",
       priority: "HIGH",
+    });
+  });
+
+  it("invokeStructured returns raw JSON when zod validation fails", async () => {
+    invokeMock.mockResolvedValue({
+      content: JSON.stringify({
+        groups: [
+          {
+            name: "Baches",
+            incidents: [{ id: "a1" }, { id: "a2" }],
+          },
+        ],
+      }),
+    });
+    const service = new LangChainGroqLlmService("test-key", "qwen/qwen3.8-27b");
+
+    const result = await service.invokeStructured(
+      [{ role: "user", content: "cluster" }],
+      "incident_clustering",
+    );
+
+    expect(result).toEqual({
+      groups: [
+        {
+          name: "Baches",
+          incidents: [{ id: "a1" }, { id: "a2" }],
+        },
+      ],
     });
   });
 });

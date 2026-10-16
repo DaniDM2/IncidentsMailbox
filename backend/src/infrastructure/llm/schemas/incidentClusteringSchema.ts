@@ -7,11 +7,15 @@ export const incidentClusteringSchema = z.object({
       z.object({
         incidentIds: z
           .array(z.string())
-          .describe("Ids of similar open incidents in this group"),
+          .describe(
+            "Flat array of incident id strings only, e.g. [\"seed-1\",\"seed-2\"]",
+          ),
         summary: clusterSummaryField(),
       }),
     )
-    .describe("Groups of at least 5 similar incidents"),
+    .describe(
+      'Groups of at least 5 similar incidents. Shape: {"incidentIds":["..."],"summary":"..."}',
+    ),
 });
 
 export type IncidentClusteringLlmOutput = z.infer<

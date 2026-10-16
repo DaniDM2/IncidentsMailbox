@@ -76,6 +76,47 @@ describe("IncidentClusteringService", () => {
     ]);
   });
 
+  it("normalizes alternate LLM shapes with incidents[] and name", async () => {
+    llm.setResponse(
+      JSON.stringify({
+        groups: [
+          {
+            name: "Road Surface Issues",
+            incidents: [
+              { id: "a", title: "Bache" },
+              { id: "b", title: "Otro" },
+              { id: "c", title: "Socavón" },
+              { id: "d", title: "Hundimiento" },
+              { id: "e", title: "Bache 2" },
+              { id: "f", title: "Bache 3" },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const result = await service.proposeGroups(
+      ["a", "b", "c", "d", "e", "f"].map((id) => candidate(id)),
+    );
+
+    expect(result).toEqual([
+      {
+        incidentIds: ["a", "b", "c", "d", "e", "f"],
+        summary: "Road Surface Issues",
+      },
+    ]);
+  });
+
+  it("rethrows when structured LLM invocation fails without recoverable output", async () => {
+    llm.setError(new Error("Groq timeout"));
+
+    await expect(
+      service.proposeGroups(
+        ["a", "b", "c", "d", "e"].map((id) => candidate(id)),
+      ),
+    ).rejects.toThrow("Groq timeout");
+  });
+
   it("drops groups smaller than 5 after filtering unknown ids", async () => {
     llm.setResponse(
       JSON.stringify({
