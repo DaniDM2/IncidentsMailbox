@@ -121,6 +121,7 @@ export function createApp(deps: AppDependencies = {}) {
     incidentCategoryRepository,
     incidentClassificationService,
     incidentClusterService,
+    incidentClusterRepository,
   );
   const incidentCategoryService = new IncidentCategoryService(
     incidentCategoryRepository,

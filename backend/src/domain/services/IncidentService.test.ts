@@ -6,6 +6,7 @@ import { FakeFileStorage } from "../../test/FakeFileStorage.js";
 import { FakeLlmService } from "../../test/FakeLlmService.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
+import { InMemoryIncidentClusterRepository } from "../../test/InMemoryIncidentClusterRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
@@ -17,6 +18,7 @@ function setup(llmResponse = "pong") {
   const categories = new InMemoryIncidentCategoryRepository();
   const attachments = new InMemoryIncidentAttachmentRepository();
   const notifications = new InMemoryNotificationRepository();
+  const clusters = new InMemoryIncidentClusterRepository();
   const files = new FakeFileStorage();
   const llm = new FakeLlmService(llmResponse);
   const classification = new IncidentClassificationService(llm, categories);
@@ -28,6 +30,8 @@ function setup(llmResponse = "pong") {
     notifications,
     categories,
     classification,
+    null,
+    clusters,
   );
 
   seedDemoUsers(users, ["citizen", "technician", "admin", "techLead"]);
@@ -40,6 +44,7 @@ function setup(llmResponse = "pong") {
     attachments,
     files,
     notifications,
+    clusters,
     llm,
     classification,
   };
@@ -957,6 +962,219 @@ describe("IncidentService", () => {
       message: "Tu incidencia «Basura» ha sido cerrada",
     });
     expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+  });
+
+  it("requires closeCluster when closing an incident in a cluster", async () => {
+    const { service, incidents, clusters } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Basura",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "RESOLVED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    clusters.seedIncident({
+      id: "i1",
+      title: "Basura",
+      address: "a",
+      status: "RESOLVED",
+      createdAt: now,
+    });
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Grupo",
+        createdAt: now,
+        updatedAt: now,
+      },
+      ["i1"],
+    );
+
+    await expect(
+      service.update(
+        { userId: "admin-1", role: "ADMIN" },
+        "i1",
+        { status: "CLOSED" },
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("removes the incident from its cluster when closeCluster is false", async () => {
+    const { service, incidents, clusters, notifications } = setup();
+    const now = new Date();
+    for (const id of ["i1", "i2"]) {
+      incidents.seed({
+        id,
+        title: `Issue ${id}`,
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "RESOLVED",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      clusters.seedIncident({
+        id,
+        title: `Issue ${id}`,
+        address: "a",
+        status: "RESOLVED",
+        createdAt: now,
+      });
+    }
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Grupo",
+        createdAt: now,
+        updatedAt: now,
+      },
+      ["i1", "i2"],
+    );
+
+    const updated = await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { status: "CLOSED", closeCluster: false },
+    );
+
+    expect(updated.status).toBe("CLOSED");
+    expect(await clusters.hasMember("c1", "i1")).toBe(false);
+    expect(await clusters.hasMember("c1", "i2")).toBe(true);
+    expect(await clusters.findByIdWithMembers("c1")).not.toBeNull();
+    expect(await notifications.listByUser("citizen-1")).toHaveLength(1);
+  });
+
+  it("deletes an empty cluster after closeCluster false on the last member", async () => {
+    const { service, incidents, clusters } = setup();
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Solo",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "RESOLVED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    clusters.seedIncident({
+      id: "i1",
+      title: "Solo",
+      address: "a",
+      status: "RESOLVED",
+      createdAt: now,
+    });
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Grupo",
+        createdAt: now,
+        updatedAt: now,
+      },
+      ["i1"],
+    );
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { status: "CLOSED", closeCluster: false },
+    );
+
+    expect(await clusters.findByIdWithMembers("c1")).toBeNull();
+  });
+
+  it("closes all cluster members and deletes the cluster when closeCluster is true", async () => {
+    const { service, incidents, clusters, notifications, users } = setup();
+    users.seed({
+      id: "citizen-2",
+      email: "c2@example.com",
+      passwordHash: "x",
+      name: "Citizen 2",
+      role: "CITIZEN",
+    });
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Uno",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "RESOLVED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    incidents.seed({
+      id: "i2",
+      title: "Dos",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "IN_PROGRESS",
+      priority: "MEDIUM",
+      reporterId: "citizen-2",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    for (const [id, title, status] of [
+      ["i1", "Uno", "RESOLVED"],
+      ["i2", "Dos", "IN_PROGRESS"],
+    ] as const) {
+      clusters.seedIncident({
+        id,
+        title,
+        address: "a",
+        status,
+        createdAt: now,
+      });
+    }
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Grupo",
+        createdAt: now,
+        updatedAt: now,
+      },
+      ["i1", "i2"],
+    );
+
+    await service.update(
+      { userId: "admin-1", role: "ADMIN" },
+      "i1",
+      { status: "CLOSED", closeCluster: true },
+    );
+
+    expect((await incidents.findById("i1"))?.status).toBe("CLOSED");
+    expect((await incidents.findById("i2"))?.status).toBe("CLOSED");
+    expect(await clusters.findByIdWithMembers("c1")).toBeNull();
+    expect(await notifications.listByUser("citizen-1")).toHaveLength(1);
+    expect(await notifications.listByUser("citizen-2")).toHaveLength(1);
   });
 
   it("does not create status notifications when status is unchanged", async () => {

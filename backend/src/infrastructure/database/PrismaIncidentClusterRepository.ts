@@ -85,7 +85,20 @@ export class PrismaIncidentClusterRepository
     return rows.map(mapCluster);
   }
 
+  async findClusterIdByIncidentId(incidentId: string): Promise<string | null> {
+    const row = await prisma.incidentClusterMember.findUnique({
+      where: { incidentId },
+      select: { clusterId: true },
+    });
+    return row?.clusterId ?? null;
+  }
+
   async create(input: CreateClusterInput): Promise<IncidentClusterWithMembers> {
+    if (input.incidentIds.length > 0) {
+      await prisma.incidentClusterMember.deleteMany({
+        where: { incidentId: { in: input.incidentIds } },
+      });
+    }
     const row = await prisma.incidentCluster.create({
       data: {
         summary: input.summary,
@@ -108,7 +121,16 @@ export class PrismaIncidentClusterRepository
     return mapCluster(row);
   }
 
+  async delete(clusterId: string): Promise<void> {
+    await prisma.incidentCluster.delete({
+      where: { id: clusterId },
+    });
+  }
+
   async addMember(clusterId: string, incidentId: string): Promise<void> {
+    await prisma.incidentClusterMember.deleteMany({
+      where: { incidentId },
+    });
     await prisma.incidentClusterMember.create({
       data: { clusterId, incidentId },
     });

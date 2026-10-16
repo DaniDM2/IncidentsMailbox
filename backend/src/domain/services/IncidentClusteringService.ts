@@ -93,7 +93,7 @@ export class IncidentClusteringService {
       "You group similar citizen incident reports for a municipal admin.",
       "Find EVERY distinct theme/place with at least 5 matching ungrouped incidents; return multiple groups when several themes exist.",
       "Do not stop after the first group.",
-      "An incident may appear in more than one new group if it genuinely fits.",
+      "Each incident may appear in at most one group or attachment (exclusive membership).",
       "Reply with a single JSON object only. No markdown fences, no commentary.",
       "Exact shape:",
       '{"attachments":[],"groups":[{"incidentIds":["seed-1","seed-2","seed-3","seed-4","seed-5"],"summary":"Breve párrafo en español"}]}',
@@ -106,9 +106,9 @@ export class IncidentClusteringService {
       systemLines.push(
         "You also receive existing clusters (id + summary).",
         "If an ungrouped incident clearly matches an existing cluster summary, add it under attachments instead of inventing a duplicate theme.",
-        "An incident may join multiple existing clusters.",
+        "An incident may join at most one existing cluster.",
         'attachments shape: [{"incidentId":"seed-1","clusterIds":["cluster-id"]}]',
-        "Use only cluster ids from the existing list.",
+        "Use only cluster ids from the existing list; put a single id in clusterIds.",
         "Do not create a new group that duplicates an existing cluster theme already covered by a summary.",
       );
     } else {
@@ -221,10 +221,10 @@ export class IncidentClusteringService {
           {
             role: "system",
             content: [
-              "You decide which existing incident clusters a new report should join.",
-              "Only select clusters that clearly match the same issue.",
-              "An incident may join multiple clusters.",
-              'Reply with JSON: {"clusterIds":["..."]}.',
+              "You decide which existing incident cluster a new report should join.",
+              "Only select a cluster that clearly matches the same issue.",
+              "An incident may join at most one cluster.",
+              'Reply with JSON: {"clusterIds":["..."]} with zero or one id.',
               "Use only ids from the provided list. Return [] if none fit.",
             ].join("\n"),
           },
@@ -246,9 +246,10 @@ export class IncidentClusteringService {
       if (!Array.isArray(parsed.clusterIds)) {
         return [];
       }
-      return parsed.clusterIds.filter(
+      const first = parsed.clusterIds.find(
         (id): id is string => typeof id === "string" && allowed.has(id),
       );
+      return first ? [first] : [];
     } catch {
       return [];
     }
@@ -276,18 +277,17 @@ export class IncidentClusteringService {
       ) {
         continue;
       }
-      const clusterIds = [
-        ...new Set(
-          raw.clusterIds.filter(
-            (id): id is string =>
-              typeof id === "string" && allowedClusterIds.has(id),
-          ),
-        ),
-      ];
-      if (clusterIds.length === 0) {
+      const firstClusterId = raw.clusterIds.find(
+        (id): id is string =>
+          typeof id === "string" && allowedClusterIds.has(id),
+      );
+      if (!firstClusterId) {
         continue;
       }
-      attachments.push({ incidentId: raw.incidentId, clusterIds });
+      attachments.push({
+        incidentId: raw.incidentId,
+        clusterIds: [firstClusterId],
+      });
     }
     return attachments;
   }

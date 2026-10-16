@@ -1,7 +1,7 @@
 # Recluster incidents (async)
 
 ## Goal
-An admin triggers AI grouping of OPEN/IN_PROGRESS incidents that are not yet in any cluster (optional selection). The API returns immediately with a job id; the UI polls until the job completes so the admin is not blocked. The LLM may attach ungrouped incidents to existing clusters (by summary) and/or create new groups of at least 5.
+An admin triggers AI grouping of OPEN/IN_PROGRESS incidents that are not yet in any cluster (optional selection). The API returns immediately with a job id; the UI polls until the job completes so the admin is not blocked. The LLM may attach each ungrouped incident to at most one existing cluster (by summary) and/or create new groups of at least 5. An incident never appears in more than one cluster.
 
 ## Flow
 ```mermaid
@@ -15,7 +15,7 @@ sequenceDiagram
   participant ClusterRepo as IncidentClusterRepository
 
   UI->>API: { incidentIds? }
-  API->>Ctrl: requireAuth + requireAdmin
+  API->>Ctrl: requireAuth + requireElevated
   Ctrl->>Svc: enqueueRecluster(actor, incidentIds?)
   Svc->>JobRepo: create PENDING
   Ctrl-->>UI: 202 PublicClusterJob
@@ -26,11 +26,11 @@ sequenceDiagram
   Svc->>ClusterRepo: listClusterSummaries
   Svc->>LLM: proposeGroups(candidates, existing)
   LLM-->>Svc: attachments + groups (>=5)
-  loop each attachment
+  loop each attachment first cluster only
     Svc->>ClusterRepo: addMember
   end
   loop each new group
-    Svc->>Svc: skip if high overlap with existing
+    Svc->>Svc: skip if high overlap or already used in this job
     Svc->>ClusterRepo: create(summary, incidentIds)
   end
   Svc->>JobRepo: COMPLETED created + attached
@@ -48,7 +48,7 @@ sequenceDiagram
 ## Errors
 | Case | Error |
 |------|-------|
-| Non-admin | Forbidden → 403 |
+| Non-elevated | Forbidden → 403 |
 | LLM not configured | ServiceUnavailable → 503 |
 | Invalid incidentIds | Validation → 400 |
 | Job not found | NotFound → 404 |

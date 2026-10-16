@@ -12,6 +12,7 @@ export type PublicIncidentCluster = {
   id: string;
   summary: string | null;
   memberCount: number;
+  memberIds: string[];
   earliestCreatedAt: string | null;
   latestCreatedAt: string | null;
   members: PublicClusterMember[];

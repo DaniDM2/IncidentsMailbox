@@ -100,7 +100,7 @@ model IncidentClusterMember {
   incident   Incident        @relation(fields: [incidentId], references: [id], onDelete: Cascade)
 
   @@id([clusterId, incidentId])
-  @@index([incidentId])
+  @@unique([incidentId])
 }
 
 model ClusterJob {

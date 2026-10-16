@@ -184,29 +184,24 @@ describe("IncidentClusteringService", () => {
     expect(result.groups).toEqual([]);
   });
 
-  it("allows the same incident in multiple groups", async () => {
+  it("keeps only the first cluster id on attachments", async () => {
     llm.setResponse(
       JSON.stringify({
-        groups: [
-          {
-            incidentIds: ["a", "b", "c", "d", "e"],
-            summary: "Grupo uno",
-          },
-          {
-            incidentIds: ["e", "f", "g", "h", "i"],
-            summary: "Grupo dos",
-          },
+        attachments: [
+          { incidentId: "a", clusterIds: ["c1", "c2"] },
         ],
+        groups: [],
       }),
     );
 
-    const result = await service.proposeGroups(
-      ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((id) => candidate(id)),
-    );
+    const result = await service.proposeGroups([candidate("a")], [
+      { id: "c1", summary: "Baches", memberCount: 5 },
+      { id: "c2", summary: "Farolas", memberCount: 5 },
+    ]);
 
-    expect(result.groups).toHaveLength(2);
-    expect(result.groups[0]?.incidentIds).toContain("e");
-    expect(result.groups[1]?.incidentIds).toContain("e");
+    expect(result.attachments).toEqual([
+      { incidentId: "a", clusterIds: ["c1"] },
+    ]);
   });
 
   it("drops attachments with unknown incident or cluster ids", async () => {

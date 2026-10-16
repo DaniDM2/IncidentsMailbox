@@ -310,6 +310,59 @@ describe("IncidentClusterService", () => {
     expect(result.summary).toBe("Nuevo resumen de cinco.");
   });
 
+  it("moves member from another cluster instead of joining both", async () => {
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Origen",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i1", "i2"],
+    );
+    clusters.seedCluster(
+      {
+        id: "c2",
+        summary: "Destino",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i3"],
+    );
+
+    await service.addMember(admin, "c2", "i1");
+
+    expect(await clusters.hasMember("c1", "i1")).toBe(false);
+    expect(await clusters.hasMember("c2", "i1")).toBe(true);
+    expect(await clusters.findClusterIdByIncidentId("i1")).toBe("c2");
+  });
+
+  it("deletes the source cluster when move leaves it empty", async () => {
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Solo uno",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i1"],
+    );
+    clusters.seedCluster(
+      {
+        id: "c2",
+        summary: "Destino",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i2"],
+    );
+
+    await service.addMember(admin, "c2", "i1");
+
+    expect(await clusters.findByIdWithMembers("c1")).toBeNull();
+    expect(await clusters.hasMember("c2", "i1")).toBe(true);
+  });
+
   it("removes member but keeps summary", async () => {
     clusters.seedCluster(
       {
@@ -327,7 +380,7 @@ describe("IncidentClusterService", () => {
     expect(result.summary).toBe("Se mantiene");
   });
 
-  it("tryAttachNewIncident joins suggested clusters", async () => {
+  it("tryAttachNewIncident joins at most one suggested cluster", async () => {
     clusters.seedCluster(
       {
         id: "c1",
@@ -337,12 +390,30 @@ describe("IncidentClusterService", () => {
       },
       ["i1", "i2", "i3", "i4", "i5"],
     );
-    llm.setResponse(JSON.stringify({ clusterIds: ["c1"] }));
+    clusters.seedCluster(
+      {
+        id: "c2",
+        summary: "Farolas",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i6"],
+    );
+    llm.setResponse(JSON.stringify({ clusterIds: ["c1", "c2"] }));
 
-    const incident = makeIncident("i6");
+    const incident = makeIncident("i-new", { id: "i-new" });
+    incidents.seed(incident);
+    clusters.seedIncident({
+      id: incident.id,
+      title: incident.title,
+      address: incident.address,
+      status: incident.status,
+      createdAt: incident.createdAt,
+    });
     await service.tryAttachNewIncident(incident);
 
-    expect(await clusters.hasMember("c1", "i6")).toBe(true);
+    expect(await clusters.hasMember("c1", "i-new")).toBe(true);
+    expect(await clusters.hasMember("c2", "i-new")).toBe(false);
   });
 
   it("tryAttachNewIncident swallows LLM errors", async () => {

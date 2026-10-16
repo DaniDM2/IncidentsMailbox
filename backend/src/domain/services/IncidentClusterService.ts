@@ -143,7 +143,19 @@ export class IncidentClusterService {
       );
     }
 
-    if (!(await this.clusters.hasMember(clusterId, incidentId))) {
+    const previousClusterId =
+      await this.clusters.findClusterIdByIncidentId(incidentId);
+    if (previousClusterId === clusterId) {
+      // already a member — idempotent
+    } else {
+      if (previousClusterId) {
+        await this.clusters.removeMember(previousClusterId, incidentId);
+        const previous =
+          await this.clusters.findByIdWithMembers(previousClusterId);
+        if (previous && previous.members.length === 0) {
+          await this.clusters.delete(previousClusterId);
+        }
+      }
       await this.clusters.addMember(clusterId, incidentId);
     }
 
@@ -211,28 +223,30 @@ export class IncidentClusterService {
         incident,
         existing,
       );
+      const clusterId = clusterIds[0];
+      if (!clusterId) {
+        return;
+      }
 
-      for (const clusterId of clusterIds) {
-        if (!(await this.clusters.hasMember(clusterId, incident.id))) {
-          await this.clusters.addMember(clusterId, incident.id);
-        }
+      if (!(await this.clusters.hasMember(clusterId, incident.id))) {
+        await this.clusters.addMember(clusterId, incident.id);
+      }
 
-        const cluster = await this.clusters.findByIdWithMembers(clusterId);
-        if (!cluster) {
-          continue;
-        }
-        const openMembers = cluster.members.filter(
-          (member) =>
-            member.status === "OPEN" || member.status === "IN_PROGRESS",
+      const cluster = await this.clusters.findByIdWithMembers(clusterId);
+      if (!cluster) {
+        return;
+      }
+      const openMembers = cluster.members.filter(
+        (member) =>
+          member.status === "OPEN" || member.status === "IN_PROGRESS",
+      );
+      if (openMembers.length >= MIN_CLUSTER_SIZE && !cluster.summary) {
+        const candidates = await this.loadCandidates(
+          openMembers.map((member) => member.id),
         );
-        if (openMembers.length >= MIN_CLUSTER_SIZE && !cluster.summary) {
-          const candidates = await this.loadCandidates(
-            openMembers.map((member) => member.id),
-          );
-          const summary = await this.clustering.generateSummary(candidates);
-          if (summary) {
-            await this.clusters.update(clusterId, { summary });
-          }
+        const summary = await this.clustering.generateSummary(candidates);
+        if (summary) {
+          await this.clusters.update(clusterId, { summary });
         }
       }
     } catch {
@@ -268,23 +282,26 @@ export class IncidentClusterService {
       const attachedIncidentIds = new Set<string>();
 
       for (const item of attachments) {
-        for (const clusterId of item.clusterIds) {
-          if (!(await this.clusters.hasMember(clusterId, item.incidentId))) {
-            await this.clusters.addMember(clusterId, item.incidentId);
-            attached += 1;
-          }
-          attachedIncidentIds.add(item.incidentId);
+        const clusterId = item.clusterIds[0];
+        if (!clusterId) {
+          continue;
         }
+        if (!(await this.clusters.hasMember(clusterId, item.incidentId))) {
+          await this.clusters.addMember(clusterId, item.incidentId);
+          attached += 1;
+        }
+        attachedIncidentIds.add(item.incidentId);
       }
 
       const existingClusters = await this.clusters.listWithMembers();
       const existingMemberSets = existingClusters.map(
         (cluster) => new Set(cluster.members.map((member) => member.id)),
       );
+      const usedInNewGroups = new Set<string>();
 
       for (const group of groups) {
         const incidentIds = group.incidentIds.filter(
-          (id) => !attachedIncidentIds.has(id),
+          (id) => !attachedIncidentIds.has(id) && !usedInNewGroups.has(id),
         );
         if (incidentIds.length < MIN_CLUSTER_SIZE) {
           continue;
@@ -303,6 +320,9 @@ export class IncidentClusterService {
         });
         created += 1;
         existingMemberSets.push(new Set(incidentIds));
+        for (const id of incidentIds) {
+          usedInNewGroups.add(id);
+        }
       }
 
       const result: ClusterJobResult = { created, attached };

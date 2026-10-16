@@ -32,6 +32,7 @@ import type {
   ListIncidentsOptions,
 } from "../repositories/IncidentRepository.js";
 import type { PaginatedResult } from "../repositories/Pagination.js";
+import type { IncidentClusterRepository } from "../repositories/IncidentClusterRepository.js";
 import type { NotificationRepository } from "../repositories/NotificationRepository.js";
 import type { UserRepository } from "../repositories/UserRepository.js";
 import type { FileStorage } from "./FileStorage.js";
@@ -89,6 +90,8 @@ export type UpdateIncidentData = {
   priority?: IncidentPriority;
   categoryId?: string | null;
   assigneeId?: string | null;
+  /** Required when closing an incident that belongs to a cluster. */
+  closeCluster?: boolean;
 };
 
 export type UploadAttachmentData = {
@@ -157,6 +160,7 @@ export class IncidentService {
     private readonly categories: IncidentCategoryRepository,
     private readonly classification: IncidentClassificationService,
     private readonly clusters: IncidentClusterService | null = null,
+    private readonly clusterRepository: IncidentClusterRepository | null = null,
   ) {}
 
   async create(actor: Actor, data: CreateIncidentData): Promise<PublicIncident> {
@@ -519,6 +523,25 @@ export class IncidentService {
       patch.priority = data.priority;
     }
 
+    const closingIncident =
+      patch.status !== undefined &&
+      patch.status !== incident.status &&
+      patch.status === "CLOSED";
+
+    let clusterIdOnClose: string | null = null;
+    if (closingIncident && this.clusterRepository) {
+      clusterIdOnClose =
+        await this.clusterRepository.findClusterIdByIncidentId(id);
+      if (
+        clusterIdOnClose !== null &&
+        typeof data.closeCluster !== "boolean"
+      ) {
+        throw new ValidationError(
+          "closeCluster is required when closing an incident that belongs to a cluster",
+        );
+      }
+    }
+
     await this.incidents.update(id, patch);
 
     if (
@@ -546,15 +569,60 @@ export class IncidentService {
       await this.notifyResolved(actor.userId, id, incident.title);
     }
 
-    if (
-      patch.status !== undefined &&
-      patch.status !== incident.status &&
-      patch.status === "CLOSED"
-    ) {
-      await this.notifyClosed(incident.reporterId, id, incident.title);
+    if (closingIncident) {
+      await this.applyCloseClusterSideEffects(
+        id,
+        incident,
+        clusterIdOnClose,
+        data.closeCluster,
+      );
     }
 
     return this.toPublic(id, actor);
+  }
+
+  private async applyCloseClusterSideEffects(
+    id: string,
+    incident: { reporterId: string; title: string },
+    clusterId: string | null,
+    closeCluster: boolean | undefined,
+  ): Promise<void> {
+    if (!this.clusterRepository || !clusterId) {
+      await this.notifyClosed(incident.reporterId, id, incident.title);
+      return;
+    }
+
+    if (closeCluster === true) {
+      const cluster =
+        await this.clusterRepository.findByIdWithMembers(clusterId);
+      if (cluster) {
+        for (const member of cluster.members) {
+          if (member.id === id) {
+            await this.notifyClosed(incident.reporterId, id, incident.title);
+            continue;
+          }
+          if (member.status === "CLOSED") {
+            continue;
+          }
+          const full = await this.incidents.findById(member.id);
+          if (!full) {
+            continue;
+          }
+          await this.incidents.update(member.id, { status: "CLOSED" });
+          await this.notifyClosed(full.reporterId, member.id, full.title);
+        }
+      }
+      await this.clusterRepository.delete(clusterId);
+      return;
+    }
+
+    await this.notifyClosed(incident.reporterId, id, incident.title);
+    await this.clusterRepository.removeMember(clusterId, id);
+    const remaining =
+      await this.clusterRepository.findByIdWithMembers(clusterId);
+    if (remaining && remaining.members.length === 0) {
+      await this.clusterRepository.delete(clusterId);
+    }
   }
 
   async delete(actor: Actor, id: string): Promise<void> {

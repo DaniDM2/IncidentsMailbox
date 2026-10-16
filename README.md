@@ -1,6 +1,6 @@
 # Mailbox
 
-Buzón ciudadano — scaffold con arquitectura hexagonal.
+Buzón ciudadano incidencias — scaffold con arquitectura hexagonal.
 
 ## Stack
 

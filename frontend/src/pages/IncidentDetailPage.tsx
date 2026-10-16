@@ -77,6 +77,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clustersReloadKey, setClustersReloadKey] = useState(0);
+  const [closeClusterDialogOpen, setCloseClusterDialogOpen] = useState(false);
   const { showSuccess } = useToast();
 
   useEffect(() => {
@@ -168,8 +169,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     };
   }, [isAdmin, id, clustersReloadKey]);
 
-  async function handleUpdate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitUpdate(closeCluster?: boolean) {
     if (!id) return;
 
     setSubmitting(true);
@@ -191,6 +191,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
               priority,
               assigneeId: assigneeId || null,
               ...(isAdmin ? { categoryId: categoryId || null } : {}),
+              ...(closeCluster !== undefined ? { closeCluster } : {}),
             },
       );
       showSuccess("Incidencia actualizada correctamente");
@@ -199,7 +200,35 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
       setError(err instanceof Error ? err.message : "No se pudo actualizar");
     } finally {
       setSubmitting(false);
+      setCloseClusterDialogOpen(false);
     }
+  }
+
+  async function handleUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!id || !incident) return;
+
+    const isSelfAssigning =
+      isTechnician &&
+      incident.assigneeId === null &&
+      assigneeId === user.id;
+
+    const belongsToCluster = clusters.some((cluster) =>
+      cluster.memberIds.includes(incident.id),
+    );
+    const closingClustered =
+      isAdmin &&
+      !isSelfAssigning &&
+      status === "CLOSED" &&
+      incident.status !== "CLOSED" &&
+      belongsToCluster;
+
+    if (closingClustered) {
+      setCloseClusterDialogOpen(true);
+      return;
+    }
+
+    await submitUpdate();
   }
 
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
@@ -329,14 +358,11 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     (incident.status === "OPEN" || incident.status === "IN_PROGRESS");
   const availableClusters = canJoinCluster
     ? clusters.filter(
-        (cluster) =>
-          !cluster.members.some((member) => member.id === incident.id),
+        (cluster) => !cluster.memberIds.includes(incident.id),
       )
     : [];
   const membershipClusters = incident
-    ? clusters.filter((cluster) =>
-        cluster.members.some((member) => member.id === incident.id),
-      )
+    ? clusters.filter((cluster) => cluster.memberIds.includes(incident.id))
     : [];
 
   function handleAssigneeChange(nextAssigneeId: string) {
@@ -684,6 +710,62 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
             </button>
           )}
         </>
+      )}
+
+      {closeClusterDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/40 px-4"
+          role="presentation"
+          onClick={() => {
+            if (!submitting) setCloseClusterDialogOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="close-cluster-title"
+            className="w-full max-w-md rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-5 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2
+              id="close-cluster-title"
+              className="text-lg font-semibold text-[var(--ink)]"
+            >
+              Esta incidencia pertenece a un grupo
+            </h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">
+              ¿Quieres cerrar también el resto de incidencias del grupo y
+              eliminar el agrupamiento? Si cierras solo esta, se quitará del
+              grupo.
+            </p>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setCloseClusterDialogOpen(false)}
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitUpdate(false)}
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold text-[var(--ink)] disabled:opacity-60"
+              >
+                Solo esta
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitUpdate(true)}
+                className="rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                Todo el grupo
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );

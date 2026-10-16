@@ -127,6 +127,7 @@ describe("IncidentDetailPage", () => {
         id: "c1",
         summary: "Baches en Calle Mayor",
         memberCount: 5,
+        memberIds: ["i2", "i3", "i4", "i5", "i6"],
         earliestCreatedAt: "2026-09-01T08:00:00.000Z",
         latestCreatedAt: "2026-09-04T07:50:00.000Z",
         members: [],
@@ -138,6 +139,7 @@ describe("IncidentDetailPage", () => {
       id: "c1",
       summary: "Baches en Calle Mayor",
       memberCount: 6,
+      memberIds: ["i1", "i2", "i3", "i4", "i5", "i6"],
       earliestCreatedAt: "2026-09-01T08:00:00.000Z",
       latestCreatedAt: "2026-09-04T07:50:00.000Z",
       members: [{ id: "i1", title: "Farola rota", address: "Plaza 1", status: "OPEN", createdAt: incident.createdAt }],
@@ -148,6 +150,7 @@ describe("IncidentDetailPage", () => {
       id: "c1",
       summary: "Baches en Calle Mayor",
       memberCount: 5,
+      memberIds: ["i2", "i3", "i4", "i5", "i6"],
       earliestCreatedAt: "2026-09-01T08:00:00.000Z",
       latestCreatedAt: "2026-09-04T07:50:00.000Z",
       members: [],
@@ -485,6 +488,7 @@ describe("IncidentDetailPage", () => {
         id: "c1",
         summary: "Baches en Calle Mayor",
         memberCount: 5,
+        memberIds: ["i1", "i2", "i3", "i4", "i5"],
         earliestCreatedAt: "2026-09-01T08:00:00.000Z",
         latestCreatedAt: "2026-09-04T07:50:00.000Z",
         members: [
@@ -508,6 +512,152 @@ describe("IncidentDetailPage", () => {
     await waitFor(() => {
       expect(removeClusterMember).toHaveBeenCalledWith("c1", "i1");
     });
+  });
+
+  it("asks how to close when the incident belongs to a cluster", async () => {
+    const user = userEvent.setup();
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "RESOLVED",
+    });
+    listClusters.mockResolvedValue([
+      {
+        id: "c1",
+        summary: "Baches en Calle Mayor",
+        memberCount: 0,
+        memberIds: ["i1", "i2"],
+        earliestCreatedAt: null,
+        latestCreatedAt: null,
+        members: [],
+        createdAt: "2026-09-07T10:00:00.000Z",
+        updatedAt: "2026-09-07T10:00:00.000Z",
+      },
+    ]);
+    updateIncident.mockResolvedValue({
+      ...incident,
+      status: "CLOSED",
+    });
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Estado"), "CLOSED");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(
+      await screen.findByRole("dialog", {
+        name: /esta incidencia pertenece a un grupo/i,
+      }),
+    ).toBeInTheDocument();
+    expect(updateIncident).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Solo esta" }));
+
+    await waitFor(() => {
+      expect(updateIncident).toHaveBeenCalledWith(
+        "i1",
+        expect.objectContaining({
+          status: "CLOSED",
+          closeCluster: false,
+        }),
+      );
+    });
+  });
+
+  it("closes the whole cluster from the dialog", async () => {
+    const user = userEvent.setup();
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "RESOLVED",
+    });
+    listClusters.mockResolvedValue([
+      {
+        id: "c1",
+        summary: "Baches en Calle Mayor",
+        memberCount: 0,
+        memberIds: ["i1"],
+        earliestCreatedAt: null,
+        latestCreatedAt: null,
+        members: [],
+        createdAt: "2026-09-07T10:00:00.000Z",
+        updatedAt: "2026-09-07T10:00:00.000Z",
+      },
+    ]);
+    updateIncident.mockResolvedValue({
+      ...incident,
+      status: "CLOSED",
+    });
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Estado"), "CLOSED");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Todo el grupo" }));
+
+    await waitFor(() => {
+      expect(updateIncident).toHaveBeenCalledWith(
+        "i1",
+        expect.objectContaining({
+          status: "CLOSED",
+          closeCluster: true,
+        }),
+      );
+    });
+  });
+
+  it("cancels the close-cluster dialog without calling the API", async () => {
+    const user = userEvent.setup();
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "RESOLVED",
+    });
+    listClusters.mockResolvedValue([
+      {
+        id: "c1",
+        summary: "Baches en Calle Mayor",
+        memberCount: 0,
+        memberIds: ["i1"],
+        earliestCreatedAt: null,
+        latestCreatedAt: null,
+        members: [],
+        createdAt: "2026-09-07T10:00:00.000Z",
+        updatedAt: "2026-09-07T10:00:00.000Z",
+      },
+    ]);
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Estado"), "CLOSED");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(updateIncident).not.toHaveBeenCalled();
+  });
+
+  it("does not show the close-cluster dialog when the incident is not in a cluster", async () => {
+    const user = userEvent.setup();
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "RESOLVED",
+    });
+    updateIncident.mockResolvedValue({
+      ...incident,
+      status: "CLOSED",
+    });
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Estado"), "CLOSED");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(updateIncident).toHaveBeenCalledWith(
+        "i1",
+        expect.objectContaining({ status: "CLOSED" }),
+      );
+    });
+    expect(updateIncident.mock.calls[0]?.[1]).not.toHaveProperty("closeCluster");
   });
 
   it("hides cluster join controls for technicians", async () => {

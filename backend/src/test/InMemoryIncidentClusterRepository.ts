@@ -46,6 +46,15 @@ export class InMemoryIncidentClusterRepository
       .map((cluster) => ({ ...cluster }));
   }
 
+  async findClusterIdByIncidentId(incidentId: string): Promise<string | null> {
+    for (const [clusterId, memberIds] of this.members) {
+      if (memberIds.has(incidentId)) {
+        return clusterId;
+      }
+    }
+    return null;
+  }
+
   async create(input: CreateClusterInput): Promise<IncidentClusterWithMembers> {
     this.seq += 1;
     const now = new Date();
@@ -56,6 +65,9 @@ export class InMemoryIncidentClusterRepository
       updatedAt: now,
     };
     this.clusters.set(cluster.id, cluster);
+    for (const incidentId of input.incidentIds) {
+      await this.removeFromAnyCluster(incidentId);
+    }
     this.members.set(cluster.id, new Set(input.incidentIds));
     return this.withMembers(cluster);
   }
@@ -74,11 +86,17 @@ export class InMemoryIncidentClusterRepository
     return { ...updated };
   }
 
+  async delete(clusterId: string): Promise<void> {
+    this.clusters.delete(clusterId);
+    this.members.delete(clusterId);
+  }
+
   async addMember(clusterId: string, incidentId: string): Promise<void> {
     const set = this.members.get(clusterId);
     if (!set) {
       throw new Error(`Cluster ${clusterId} not found`);
     }
+    await this.removeFromAnyCluster(incidentId);
     set.add(incidentId);
     const cluster = this.clusters.get(clusterId);
     if (cluster) {
@@ -120,6 +138,13 @@ export class InMemoryIncidentClusterRepository
       summary: cluster.summary,
       memberCount: this.members.get(cluster.id)?.size ?? 0,
     }));
+  }
+
+  private async removeFromAnyCluster(incidentId: string): Promise<void> {
+    const existingClusterId = await this.findClusterIdByIncidentId(incidentId);
+    if (existingClusterId) {
+      this.members.get(existingClusterId)?.delete(incidentId);
+    }
   }
 
   private withMembers(cluster: IncidentCluster): IncidentClusterWithMembers {

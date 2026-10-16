@@ -4,7 +4,6 @@ import {
   listClusters,
   pollClusterJob,
   reclusterIncidents,
-  removeClusterMember,
   type PublicIncidentCluster,
 } from "../services/clusters";
 
@@ -63,7 +62,6 @@ export function IncidentClustersSection({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackTone, setFeedbackTone] = useState<"info" | "error">("info");
   const [reclustering, setReclustering] = useState(false);
-  const [busyClusterId, setBusyClusterId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const reload = useCallback(() => {
@@ -133,21 +131,6 @@ export function IncidentClustersSection({
     }
   }
 
-  async function handleRemove(clusterId: string, incidentId: string) {
-    setBusyClusterId(clusterId);
-    setFeedback(null);
-    try {
-      await removeClusterMember(clusterId, incidentId);
-      reload();
-    } catch (err) {
-      setFeedback(
-        err instanceof Error ? err.message : "No se pudo quitar la incidencia",
-      );
-    } finally {
-      setBusyClusterId(null);
-    }
-  }
-
   return (
     <section className="mt-8 flex flex-col gap-4" aria-labelledby="clusters-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -159,9 +142,8 @@ export function IncidentClustersSection({
             Resumen de grupos
           </h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Agrupaciones de incidencias abiertas relacionadas.
-            Para añadir una incidencia a un grupo, usa el detalle de la
-            incidencia.
+            Agrupaciones de incidencias abiertas relacionadas. Para añadir o
+            quitar una incidencia de un grupo, usa el detalle de la incidencia.
           </p>
         </div>
         {showReclusterAction && (
@@ -226,24 +208,13 @@ export function IncidentClustersSection({
               </p>
               <ul className="mt-3 flex flex-col gap-2">
                 {cluster.members.map((member) => (
-                  <li
-                    key={member.id}
-                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                  >
+                  <li key={member.id} className="text-sm">
                     <Link
                       to={`/incidents/${member.id}`}
                       className="font-semibold text-[var(--accent-secondary)] hover:underline"
                     >
                       {member.title}
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => void handleRemove(cluster.id, member.id)}
-                      disabled={busyClusterId === cluster.id}
-                      className="text-sm font-semibold text-[var(--accent)] hover:underline disabled:opacity-60"
-                    >
-                      Quitar
-                    </button>
                   </li>
                 ))}
               </ul>

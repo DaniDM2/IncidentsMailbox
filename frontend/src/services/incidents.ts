@@ -145,6 +145,7 @@ export async function updateIncident(
     priority?: IncidentPriority;
     categoryId?: string | null;
     assigneeId?: string | null;
+    closeCluster?: boolean;
   },
 ): Promise<PublicIncident> {
   const response = await fetch(`${apiBase}/incidents/${id}`, {

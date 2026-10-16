@@ -16,8 +16,10 @@ export interface IncidentClusterRepository {
   listWithMembers(): Promise<IncidentClusterWithMembers[]>;
   findByIdWithMembers(id: string): Promise<IncidentClusterWithMembers | null>;
   findByIds(ids: string[]): Promise<IncidentCluster[]>;
+  findClusterIdByIncidentId(incidentId: string): Promise<string | null>;
   create(input: CreateClusterInput): Promise<IncidentClusterWithMembers>;
   update(id: string, input: UpdateClusterInput): Promise<IncidentCluster>;
+  delete(clusterId: string): Promise<void>;
   addMember(clusterId: string, incidentId: string): Promise<void>;
   removeMember(clusterId: string, incidentId: string): Promise<void>;
   hasMember(clusterId: string, incidentId: string): Promise<boolean>;

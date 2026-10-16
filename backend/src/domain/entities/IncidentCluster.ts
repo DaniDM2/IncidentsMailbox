@@ -34,6 +34,8 @@ export type PublicIncidentCluster = {
   id: string;
   summary: string | null;
   memberCount: number;
+  /** All member ids (including resolved/closed), for exclusive-membership checks. */
+  memberIds: string[];
   earliestCreatedAt: string | null;
   latestCreatedAt: string | null;
   members: PublicClusterMember[];
@@ -57,6 +59,7 @@ export function toPublicIncidentCluster(
     id: cluster.id,
     summary: cluster.summary,
     memberCount: openMembers.length,
+    memberIds: cluster.members.map((member) => member.id),
     earliestCreatedAt: earliest,
     latestCreatedAt: latest,
     members: openMembers.map((member) => ({

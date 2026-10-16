@@ -71,6 +71,7 @@ describe("HomePage", () => {
         id: "c1",
         summary: "Farolas apagadas en el centro",
         memberCount: 1,
+        memberIds: ["i1"],
         earliestCreatedAt: "2026-08-31T10:00:00.000Z",
         latestCreatedAt: "2026-08-31T10:00:00.000Z",
         members: [

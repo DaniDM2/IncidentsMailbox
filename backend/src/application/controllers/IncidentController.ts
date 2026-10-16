@@ -282,6 +282,7 @@ export class IncidentController {
       priority?: IncidentPriority;
       categoryId?: string | null;
       assigneeId?: string | null;
+      closeCluster?: boolean;
     } = {};
 
     if (typeof req.body?.title === "string") data.title = req.body.title;
@@ -318,6 +319,9 @@ export class IncidentController {
         return;
       }
       data.priority = priority;
+    }
+    if (typeof req.body?.closeCluster === "boolean") {
+      data.closeCluster = req.body.closeCluster;
     }
 
     try {

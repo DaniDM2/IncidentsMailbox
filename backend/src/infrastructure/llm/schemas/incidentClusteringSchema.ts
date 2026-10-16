@@ -6,12 +6,14 @@ export const incidentClusteringSchema = z.object({
     .array(
       z.object({
         incidentId: z.string(),
-        clusterIds: z.array(z.string()),
+        clusterIds: z
+          .array(z.string())
+          .describe("Single existing cluster id to join (use at most one)"),
       }),
     )
     .default([])
     .describe(
-      "Ungrouped incidents that should join existing clusters by id",
+      "Ungrouped incidents that should join one existing cluster by id",
     ),
   groups: z
     .array(

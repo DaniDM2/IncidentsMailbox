@@ -7,6 +7,7 @@ import { FakeLlmService } from "../../test/FakeLlmService.js";
 import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
+import { InMemoryIncidentClusterRepository } from "../../test/InMemoryIncidentClusterRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
@@ -21,6 +22,7 @@ describe("incidents HTTP", () => {
   let categories: InMemoryIncidentCategoryRepository;
   let attachments: InMemoryIncidentAttachmentRepository;
   let notifications: InMemoryNotificationRepository;
+  let clusters: InMemoryIncidentClusterRepository;
   let files: FakeFileStorage;
   let llm: FakeLlmService;
   let tokens: JwtTokenService;
@@ -32,6 +34,7 @@ describe("incidents HTTP", () => {
     categories = new InMemoryIncidentCategoryRepository();
     attachments = new InMemoryIncidentAttachmentRepository();
     notifications = new InMemoryNotificationRepository();
+    clusters = new InMemoryIncidentClusterRepository();
     files = new FakeFileStorage();
     llm = new FakeLlmService("pong", false);
     tokens = new JwtTokenService(JWT_SECRET);
@@ -44,6 +47,7 @@ describe("incidents HTTP", () => {
       incidentCategoryRepository: categories,
       incidentAttachmentRepository: attachments,
       notificationRepository: notifications,
+      incidentClusterRepository: clusters,
       fileStorage: files,
       tokenService: tokens,
       passwordHasher: new FakePasswordHasher(),
@@ -829,5 +833,98 @@ describe("incidents HTTP", () => {
       expect(res.body.failed).toBe(0);
       expect(res.body.results[0].categoryId).toBe("cat-1");
     });
+  });
+
+  it("returns 400 when closing a clustered incident without closeCluster", async () => {
+    const now = new Date();
+    incidents.seed({
+      id: "i1",
+      title: "Basura",
+      description: "d",
+      address: "a",
+      latitude: null,
+      longitude: null,
+      status: "RESOLVED",
+      priority: "MEDIUM",
+      reporterId: "citizen-1",
+      assigneeId: "tech-1",
+      categoryId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    clusters.seedIncident({
+      id: "i1",
+      title: "Basura",
+      address: "a",
+      status: "RESOLVED",
+      createdAt: now,
+    });
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Grupo",
+        createdAt: now,
+        updatedAt: now,
+      },
+      ["i1"],
+    );
+
+    const res = await request(app)
+      .patch("/api/incidents/i1")
+      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .send({ status: "CLOSED" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/closeCluster/i);
+  });
+
+  it("closes the whole cluster when closeCluster is true", async () => {
+    const now = new Date();
+    for (const [id, title] of [
+      ["i1", "Uno"],
+      ["i2", "Dos"],
+    ] as const) {
+      incidents.seed({
+        id,
+        title,
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "RESOLVED",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      clusters.seedIncident({
+        id,
+        title,
+        address: "a",
+        status: "RESOLVED",
+        createdAt: now,
+      });
+    }
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Grupo",
+        createdAt: now,
+        updatedAt: now,
+      },
+      ["i1", "i2"],
+    );
+
+    const res = await request(app)
+      .patch("/api/incidents/i1")
+      .set("Cookie", cookieFor("admin-1", "ADMIN"))
+      .send({ status: "CLOSED", closeCluster: true });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("CLOSED");
+    expect((await incidents.findById("i2"))?.status).toBe("CLOSED");
+    expect(await clusters.findByIdWithMembers("c1")).toBeNull();
   });
 });

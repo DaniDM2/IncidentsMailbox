@@ -4,7 +4,7 @@ export const clusterAttachmentSchema = z.object({
   clusterIds: z
     .array(z.string())
     .describe(
-      "Zero or more existing cluster ids that this new incident should join",
+      "Zero or one existing cluster id that this new incident should join",
     ),
 });
 
