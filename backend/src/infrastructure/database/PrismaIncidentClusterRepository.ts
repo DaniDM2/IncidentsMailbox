@@ -131,6 +131,14 @@ export class PrismaIncidentClusterRepository
     return row !== null;
   }
 
+  async listClusteredIncidentIds(): Promise<string[]> {
+    const rows = await prisma.incidentClusterMember.findMany({
+      select: { incidentId: true },
+      distinct: ["incidentId"],
+    });
+    return rows.map((row) => row.incidentId);
+  }
+
   async listClusterSummaries(): Promise<
     Array<{ id: string; summary: string | null; memberCount: number }>
   > {

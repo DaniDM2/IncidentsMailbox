@@ -21,6 +21,7 @@ export interface IncidentClusterRepository {
   addMember(clusterId: string, incidentId: string): Promise<void>;
   removeMember(clusterId: string, incidentId: string): Promise<void>;
   hasMember(clusterId: string, incidentId: string): Promise<boolean>;
+  listClusteredIncidentIds(): Promise<string[]>;
   listClusterSummaries(): Promise<
     Array<{ id: string; summary: string | null; memberCount: number }>
   >;

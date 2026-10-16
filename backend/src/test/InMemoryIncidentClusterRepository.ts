@@ -102,6 +102,16 @@ export class InMemoryIncidentClusterRepository
     return this.members.get(clusterId)?.has(incidentId) ?? false;
   }
 
+  async listClusteredIncidentIds(): Promise<string[]> {
+    const ids = new Set<string>();
+    for (const memberIds of this.members.values()) {
+      for (const id of memberIds) {
+        ids.add(id);
+      }
+    }
+    return [...ids];
+  }
+
   async listClusterSummaries(): Promise<
     Array<{ id: string; summary: string | null; memberCount: number }>
   > {

@@ -3,6 +3,7 @@ import type { LlmService } from "./LlmService.js";
 
 export const MIN_CLUSTER_SIZE = 5;
 export const MAX_RECLUSTER_INCIDENTS = 100;
+export const MAX_DESCRIPTION_CHARS = 200;
 
 export type ClusteringCandidate = {
   id: string;
@@ -17,11 +18,41 @@ export type ProposedClusterGroup = {
   summary: string;
 };
 
+export type ProposedClusterAttachment = {
+  incidentId: string;
+  clusterIds: string[];
+};
+
+export type ProposeGroupsResult = {
+  groups: ProposedClusterGroup[];
+  attachments: ProposedClusterAttachment[];
+};
+
 export type ExistingClusterHint = {
   id: string;
   summary: string | null;
   memberCount: number;
 };
+
+export function truncateDescription(
+  description: string,
+  maxChars = MAX_DESCRIPTION_CHARS,
+): string {
+  if (description.length <= maxChars) {
+    return description;
+  }
+  return `${description.slice(0, maxChars)}…`;
+}
+
+export function formatCandidateLine(
+  incident: Pick<
+    ClusteringCandidate,
+    "id" | "title" | "description" | "address" | "createdAt"
+  >,
+): string {
+  const date = incident.createdAt.toISOString().slice(0, 10);
+  return `- ${incident.id} | ${incident.title} | ${incident.address} | ${date} | ${truncateDescription(incident.description)}`;
+}
 
 export class IncidentClusteringService {
   constructor(private readonly llm: LlmService) {}
@@ -32,49 +63,95 @@ export class IncidentClusteringService {
 
   async proposeGroups(
     candidates: ClusteringCandidate[],
-  ): Promise<ProposedClusterGroup[]> {
-    if (!this.llm.isAvailable() || candidates.length < MIN_CLUSTER_SIZE) {
-      return [];
+    existing: ExistingClusterHint[] = [],
+  ): Promise<ProposeGroupsResult> {
+    const empty: ProposeGroupsResult = { groups: [], attachments: [] };
+
+    if (!this.llm.isAvailable() || candidates.length === 0) {
+      return empty;
+    }
+
+    const canAttach = existing.length > 0;
+    const canGroup = candidates.length >= MIN_CLUSTER_SIZE;
+    if (!canAttach && !canGroup) {
+      return empty;
     }
 
     const catalog = candidates
       .slice(0, MAX_RECLUSTER_INCIDENTS)
+      .map(formatCandidateLine)
+      .join("\n");
+
+    const existingCatalog = existing
       .map(
-        (incident) =>
-          `- id: ${incident.id} | title: ${incident.title} | address: ${incident.address} | createdAt: ${incident.createdAt.toISOString()} | description: ${incident.description}`,
+        (cluster) =>
+          `- id: ${cluster.id} | members: ${cluster.memberCount} | summary: ${cluster.summary ?? "(sin resumen)"}`,
       )
       .join("\n");
+
+    const systemLines = [
+      "You group similar citizen incident reports for a municipal admin.",
+      "Find EVERY distinct theme/place with at least 5 matching ungrouped incidents; return multiple groups when several themes exist.",
+      "Do not stop after the first group.",
+      "An incident may appear in more than one new group if it genuinely fits.",
+      "Reply with a single JSON object only. No markdown fences, no commentary.",
+      "Exact shape:",
+      '{"attachments":[],"groups":[{"incidentIds":["seed-1","seed-2","seed-3","seed-4","seed-5"],"summary":"Breve párrafo en español"}]}',
+      "summary must be a short Spanish paragraph covering: what happens, where, how many affected, and time range. (max ~25 words)",
+      "incidentIds must be a flat array of id strings copied exactly from the ungrouped list (never objects, never invented ids).",
+      "Omit groups smaller than 5.",
+    ];
+
+    if (existing.length > 0) {
+      systemLines.push(
+        "You also receive existing clusters (id + summary).",
+        "If an ungrouped incident clearly matches an existing cluster summary, add it under attachments instead of inventing a duplicate theme.",
+        "An incident may join multiple existing clusters.",
+        'attachments shape: [{"incidentId":"seed-1","clusterIds":["cluster-id"]}]',
+        "Use only cluster ids from the existing list.",
+        "Do not create a new group that duplicates an existing cluster theme already covered by a summary.",
+      );
+    } else {
+      systemLines.push(
+        "There are no existing clusters yet: leave attachments as [] and focus on creating groups.",
+      );
+    }
+
+    systemLines.push(
+      'If truly nothing clusters, return {"attachments":[],"groups":[]}.',
+    );
 
     const parsed = await this.llm.invokeStructured(
       [
         {
           role: "system",
-          content: [
-            "You group similar citizen incident reports for a municipal admin.",
-            "Find EVERY distinct theme/place with at least 5 matching incidents; return multiple groups when several themes exist.",
-            "Do not stop after the first group.",
-            "An incident may appear in more than one group if it genuinely fits.",
-            "Reply with a single JSON object only. No markdown fences, no commentary.",
-            "Exact shape:",
-            '{"groups":[{"incidentIds":["id1","id2","id3","id4","id5"],"summary":"Breve párrafo en español"}]}',
-            "summary must be a short Spanish paragraph covering: what happens, where, how many affected, and time range. (max ~25 words)",
-            "incidentIds must be a flat array of id strings from the list (never objects).",
-            "Use only incident ids from the provided list. Omit groups smaller than 5.",
-            'If nothing clusters, return {"groups":[]}.',
-          ].join("\n"),
+          content: systemLines.join("\n"),
         },
         {
           role: "user",
-          content: `Incidents:\n${catalog}`,
+          content: [
+            `Ungrouped incidents:\n${catalog}`,
+            existingCatalog
+              ? `Existing clusters:\n${existingCatalog}`
+              : "Existing clusters: (none)",
+          ].join("\n\n"),
         },
       ],
       "incident_clustering",
     );
 
-    return this.parseGroups(
-      normalizeClusteringPayload(parsed),
-      new Set(candidates.map((c) => c.id)),
-    );
+    const normalized = normalizeClusteringPayload(parsed);
+    const allowedIncidentIds = new Set(candidates.map((c) => c.id));
+    const allowedClusterIds = new Set(existing.map((c) => c.id));
+
+    return {
+      attachments: this.parseAttachments(
+        normalized,
+        allowedIncidentIds,
+        allowedClusterIds,
+      ),
+      groups: this.parseGroups(normalized, allowedIncidentIds),
+    };
   }
 
   async generateSummary(
@@ -85,10 +162,10 @@ export class IncidentClusteringService {
     }
 
     const catalog = members
-      .map(
-        (incident) =>
-          `- ${incident.title} | ${incident.address} | ${incident.createdAt.toISOString()} | ${incident.description}`,
-      )
+      .map((incident) => {
+        const date = incident.createdAt.toISOString().slice(0, 10);
+        return `- ${incident.title} | ${incident.address} | ${date} | ${truncateDescription(incident.description)}`;
+      })
       .join("\n");
 
     try {
@@ -136,6 +213,8 @@ export class IncidentClusteringService {
       )
       .join("\n");
 
+    const date = incident.createdAt.toISOString().slice(0, 10);
+
     try {
       const parsed = await this.llm.invokeStructured(
         [
@@ -153,9 +232,9 @@ export class IncidentClusteringService {
             role: "user",
             content: [
               `New incident: Title: ${incident.title}`,
-              `Description: ${incident.description}`,
+              `Description: ${truncateDescription(incident.description)}`,
               `Address: ${incident.address}`,
-              `CreatedAt: ${incident.createdAt.toISOString()}`,
+              `CreatedAt: ${date}`,
               `Existing clusters:\n${catalog}`,
             ].join("\n"),
           },
@@ -173,6 +252,44 @@ export class IncidentClusteringService {
     } catch {
       return [];
     }
+  }
+
+  private parseAttachments(
+    parsed: Record<string, unknown>,
+    allowedIncidentIds: Set<string>,
+    allowedClusterIds: Set<string>,
+  ): ProposedClusterAttachment[] {
+    if (!Array.isArray(parsed.attachments)) {
+      return [];
+    }
+
+    const attachments: ProposedClusterAttachment[] = [];
+    for (const item of parsed.attachments) {
+      if (typeof item !== "object" || item === null) {
+        continue;
+      }
+      const raw = item as { incidentId?: unknown; clusterIds?: unknown };
+      if (
+        typeof raw.incidentId !== "string" ||
+        !allowedIncidentIds.has(raw.incidentId) ||
+        !Array.isArray(raw.clusterIds)
+      ) {
+        continue;
+      }
+      const clusterIds = [
+        ...new Set(
+          raw.clusterIds.filter(
+            (id): id is string =>
+              typeof id === "string" && allowedClusterIds.has(id),
+          ),
+        ),
+      ];
+      if (clusterIds.length === 0) {
+        continue;
+      }
+      attachments.push({ incidentId: raw.incidentId, clusterIds });
+    }
+    return attachments;
   }
 
   private parseGroups(
@@ -236,8 +353,12 @@ function extractIncidentId(value: unknown): string | null {
 export function normalizeClusteringPayload(
   parsed: Record<string, unknown>,
 ): Record<string, unknown> {
+  const attachments = Array.isArray(parsed.attachments)
+    ? parsed.attachments
+    : [];
+
   if (!Array.isArray(parsed.groups)) {
-    return parsed;
+    return { ...parsed, attachments };
   }
 
   const groups = parsed.groups.map((group) => {
@@ -269,5 +390,5 @@ export function normalizeClusteringPayload(
     return { incidentIds, summary };
   });
 
-  return { ...parsed, groups };
+  return { ...parsed, attachments, groups };
 }

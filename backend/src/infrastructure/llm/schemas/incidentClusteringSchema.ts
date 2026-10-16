@@ -2,6 +2,17 @@ import { z } from "zod";
 import { clusterSummaryField } from "./shared/clusterSummaryField.js";
 
 export const incidentClusteringSchema = z.object({
+  attachments: z
+    .array(
+      z.object({
+        incidentId: z.string(),
+        clusterIds: z.array(z.string()),
+      }),
+    )
+    .default([])
+    .describe(
+      "Ungrouped incidents that should join existing clusters by id",
+    ),
   groups: z
     .array(
       z.object({
@@ -14,7 +25,7 @@ export const incidentClusteringSchema = z.object({
       }),
     )
     .describe(
-      'Groups of at least 5 similar incidents. Shape: {"incidentIds":["..."],"summary":"..."}',
+      'New groups of at least 5 similar incidents. Shape: {"incidentIds":["..."],"summary":"..."}',
     ),
 });
 

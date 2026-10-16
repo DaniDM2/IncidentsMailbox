@@ -126,11 +126,140 @@ describe("IncidentClusterService", () => {
 
     const done = await service.getJob(admin, job.id);
     expect(done.status).toBe("COMPLETED");
-    expect(done.result).toEqual({ created: 1, attached: 5 });
+    expect(done.result).toEqual({ created: 1, attached: 0 });
 
     const listed = await service.list(admin);
     expect(listed).toHaveLength(1);
     expect(listed[0]?.summary).toContain("baches");
+  });
+
+  it("creates three seed-like theme groups when the LLM returns them", async () => {
+    const themes = [
+      {
+        prefix: "pothole",
+        ids: ["p1", "p2", "p3", "p4", "p5", "p6"],
+        summary: "Seis baches en Calle Mayor.",
+      },
+      {
+        prefix: "light",
+        ids: ["l1", "l2", "l3", "l4", "l5"],
+        summary: "Cinco farolas apagadas en Plaza de España.",
+      },
+      {
+        prefix: "waste",
+        ids: ["w1", "w2", "w3", "w4", "w5"],
+        summary: "Cinco residuos en Paseo Estación.",
+      },
+    ];
+
+    for (const theme of themes) {
+      for (const id of theme.ids) {
+        const incident = makeIncident(id, {
+          title: `${theme.prefix} ${id}`,
+          description: `Demo ${theme.prefix}`,
+        });
+        incidents.seed(incident);
+        clusters.seedIncident({
+          id: incident.id,
+          title: incident.title,
+          address: incident.address,
+          status: incident.status,
+          createdAt: incident.createdAt,
+        });
+      }
+    }
+
+    llm.setResponse(
+      JSON.stringify({
+        attachments: [],
+        groups: themes.map((theme) => ({
+          incidentIds: theme.ids,
+          summary: theme.summary,
+        })),
+      }),
+    );
+
+    const job = await service.enqueueRecluster(admin);
+    await flushJobs();
+
+    const done = await service.getJob(admin, job.id);
+    expect(done.status).toBe("COMPLETED");
+    expect(done.result).toEqual({ created: 3, attached: 0 });
+    expect(await service.list(admin)).toHaveLength(3);
+
+    const systemContent = llm.lastMessages.find(
+      (m) => m.role === "system",
+    )?.content;
+    expect(systemContent).toMatch(/Find EVERY distinct theme/i);
+    expect(systemContent).toMatch(/no existing clusters/i);
+  });
+
+  it("excludes already clustered incidents from recluster candidates", async () => {
+    clusters.seedCluster(
+      {
+        id: "c1",
+        summary: "Ya agrupados",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i1", "i2", "i3", "i4", "i5"],
+    );
+    llm.setResponse(
+      JSON.stringify({
+        attachments: [{ incidentId: "i6", clusterIds: ["c1"] }],
+        groups: [],
+      }),
+    );
+
+    const job = await service.enqueueRecluster(admin, [
+      "i1",
+      "i2",
+      "i3",
+      "i4",
+      "i5",
+      "i6",
+    ]);
+    await flushJobs();
+
+    const userContent = llm.lastMessages.find((m) => m.role === "user")?.content;
+    expect(userContent).toContain("i6");
+    expect(userContent).not.toMatch(/- i1 \|/);
+    expect(userContent).toContain("Ya agrupados");
+
+    const done = await service.getJob(admin, job.id);
+    expect(done.status).toBe("COMPLETED");
+    expect(done.result).toEqual({ created: 0, attached: 1 });
+    expect(await clusters.hasMember("c1", "i6")).toBe(true);
+  });
+
+  it("skips creating a group that heavily overlaps an existing cluster", async () => {
+    llm.setResponse(
+      JSON.stringify({
+        groups: [
+          {
+            incidentIds: ["i1", "i2", "i3", "i4", "i5"],
+            summary: "Primer grupo de baches.",
+          },
+          {
+            incidentIds: ["i1", "i2", "i3", "i4", "i5"],
+            summary: "Duplicado del mismo grupo.",
+          },
+        ],
+      }),
+    );
+
+    const job = await service.enqueueRecluster(admin, [
+      "i1",
+      "i2",
+      "i3",
+      "i4",
+      "i5",
+    ]);
+    await flushJobs();
+
+    const done = await service.getJob(admin, job.id);
+    expect(done.result).toEqual({ created: 1, attached: 0 });
+    expect(await service.list(admin)).toHaveLength(1);
   });
 
   it("fails recluster when LLM unavailable", async () => {

@@ -32,6 +32,26 @@ export type ClusterActor = {
 };
 
 const OPEN_STATUSES = new Set(["OPEN", "IN_PROGRESS"]);
+const OVERLAP_MIN_SHARED = 3;
+const OVERLAP_RATIO = 0.5;
+
+function overlapsExistingCluster(
+  proposedIds: string[],
+  existingMemberIds: ReadonlySet<string>,
+): boolean {
+  let shared = 0;
+  for (const id of proposedIds) {
+    if (existingMemberIds.has(id)) {
+      shared += 1;
+    }
+  }
+  if (shared >= OVERLAP_MIN_SHARED) {
+    return true;
+  }
+  return (
+    proposedIds.length > 0 && shared / proposedIds.length >= OVERLAP_RATIO
+  );
+}
 
 function toCandidate(incident: Incident): ClusteringCandidate {
   return {
@@ -237,18 +257,52 @@ export class IncidentClusterService {
       }
 
       const candidates = await this.resolveCandidates(job.incidentIds);
-      const groups = await this.clustering.proposeGroups(candidates);
+      const existing = await this.clusters.listClusterSummaries();
+      const { groups, attachments } = await this.clustering.proposeGroups(
+        candidates,
+        existing,
+      );
 
       let created = 0;
       let attached = 0;
+      const attachedIncidentIds = new Set<string>();
+
+      for (const item of attachments) {
+        for (const clusterId of item.clusterIds) {
+          if (!(await this.clusters.hasMember(clusterId, item.incidentId))) {
+            await this.clusters.addMember(clusterId, item.incidentId);
+            attached += 1;
+          }
+          attachedIncidentIds.add(item.incidentId);
+        }
+      }
+
+      const existingClusters = await this.clusters.listWithMembers();
+      const existingMemberSets = existingClusters.map(
+        (cluster) => new Set(cluster.members.map((member) => member.id)),
+      );
 
       for (const group of groups) {
+        const incidentIds = group.incidentIds.filter(
+          (id) => !attachedIncidentIds.has(id),
+        );
+        if (incidentIds.length < MIN_CLUSTER_SIZE) {
+          continue;
+        }
+        if (
+          existingMemberSets.some((memberIds) =>
+            overlapsExistingCluster(incidentIds, memberIds),
+          )
+        ) {
+          continue;
+        }
+
         await this.clusters.create({
           summary: group.summary,
-          incidentIds: group.incidentIds,
+          incidentIds,
         });
         created += 1;
-        attached += group.incidentIds.length;
+        existingMemberSets.push(new Set(incidentIds));
       }
 
       const result: ClusterJobResult = { created, attached };
@@ -270,8 +324,15 @@ export class IncidentClusterService {
   private async resolveCandidates(
     incidentIds: string[],
   ): Promise<ClusteringCandidate[]> {
+    const clustered = new Set(await this.clusters.listClusteredIncidentIds());
+
     if (incidentIds.length > 0) {
-      return this.loadCandidates(incidentIds.slice(0, MAX_RECLUSTER_INCIDENTS));
+      const loaded = await this.loadCandidates(
+        incidentIds.slice(0, MAX_RECLUSTER_INCIDENTS),
+      );
+      return loaded
+        .filter((candidate) => !clustered.has(candidate.id))
+        .slice(0, MAX_RECLUSTER_INCIDENTS);
     }
 
     const open = await this.incidents.list({
@@ -291,7 +352,9 @@ export class IncidentClusterService {
 
     const byId = new Map<string, ClusteringCandidate>();
     for (const item of [...open.items, ...inProgress.items]) {
-      byId.set(item.id, toCandidate(item));
+      if (!clustered.has(item.id)) {
+        byId.set(item.id, toCandidate(item));
+      }
     }
     return [...byId.values()].slice(0, MAX_RECLUSTER_INCIDENTS);
   }

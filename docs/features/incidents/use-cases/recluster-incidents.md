@@ -1,7 +1,7 @@
 # Recluster incidents (async)
 
 ## Goal
-An admin triggers AI grouping of OPEN/IN_PROGRESS incidents (optional selection). The API returns immediately with a job id; the UI polls until the job completes so the admin is not blocked.
+An admin triggers AI grouping of OPEN/IN_PROGRESS incidents that are not yet in any cluster (optional selection). The API returns immediately with a job id; the UI polls until the job completes so the admin is not blocked. The LLM may attach ungrouped incidents to existing clusters (by summary) and/or create new groups of at least 5.
 
 ## Flow
 ```mermaid
@@ -21,12 +21,19 @@ sequenceDiagram
   Ctrl-->>UI: 202 PublicClusterJob
   Svc->>Svc: runAsync runReclusterJob
   Svc->>JobRepo: RUNNING
-  Svc->>LLM: proposeGroups(candidates)
-  LLM-->>Svc: groups (>=5) + summaries
-  loop each group
+  Svc->>ClusterRepo: listClusteredIncidentIds
+  Svc->>Svc: filter already clustered candidates
+  Svc->>ClusterRepo: listClusterSummaries
+  Svc->>LLM: proposeGroups(candidates, existing)
+  LLM-->>Svc: attachments + groups (>=5)
+  loop each attachment
+    Svc->>ClusterRepo: addMember
+  end
+  loop each new group
+    Svc->>Svc: skip if high overlap with existing
     Svc->>ClusterRepo: create(summary, incidentIds)
   end
-  Svc->>JobRepo: COMPLETED
+  Svc->>JobRepo: COMPLETED created + attached
   UI->>API: GET /api/clusters/jobs/:id
   API-->>UI: status + result
 ```

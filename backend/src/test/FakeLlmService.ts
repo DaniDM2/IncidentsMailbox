@@ -7,6 +7,7 @@ import type {
 
 export class FakeLlmService implements LlmService {
   private error: Error | null = null;
+  lastMessages: LlmMessage[] = [];
 
   constructor(
     private response = "pong",
@@ -31,9 +32,10 @@ export class FakeLlmService implements LlmService {
   }
 
   async invoke(
-    _messages: LlmMessage[],
+    messages: LlmMessage[],
     _options?: LlmInvokeOptions,
   ): Promise<string> {
+    this.lastMessages = messages;
     if (this.error) {
       throw this.error;
     }
@@ -41,9 +43,10 @@ export class FakeLlmService implements LlmService {
   }
 
   async invokeStructured(
-    _messages: LlmMessage[],
+    messages: LlmMessage[],
     _schema: LlmStructuredSchema,
   ): Promise<Record<string, unknown>> {
+    this.lastMessages = messages;
     if (this.error) {
       throw this.error;
     }

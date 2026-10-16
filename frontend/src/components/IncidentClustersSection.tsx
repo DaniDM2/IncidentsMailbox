@@ -32,6 +32,27 @@ function formatDateRange(
   return format(earliest ?? latest!);
 }
 
+export function formatReclusterFeedback(
+  created: number,
+  attached: number,
+): string {
+  const parts: string[] = [];
+  if (created > 0) {
+    parts.push(
+      `${created} grupo${created === 1 ? "" : "s"} nuevo${created === 1 ? "" : "s"}`,
+    );
+  }
+  if (attached > 0) {
+    parts.push(
+      `${attached} incidencia${attached === 1 ? "" : "s"} unida${attached === 1 ? "" : "s"} a existentes`,
+    );
+  }
+  if (parts.length === 0) {
+    return "Reagrupado completado: sin cambios (sin adjuntos ni grupos nuevos ≥5).";
+  }
+  return `Reagrupado completado: ${parts.join(", ")}.`;
+}
+
 export function IncidentClustersSection({
   selectedIncidentIds = [],
   showReclusterAction = true,
@@ -97,12 +118,9 @@ export function IncidentClustersSection({
         setFeedback(done.error ?? "El reagrupado falló");
       } else {
         const created = done.result?.created ?? 0;
+        const attached = done.result?.attached ?? 0;
         setFeedbackTone("info");
-        setFeedback(
-          created > 0
-            ? `Reagrupado completado: ${created} grupo${created === 1 ? "" : "s"} nuevo${created === 1 ? "" : "s"}.`
-            : "Reagrupado completado: sin grupos nuevos (≥5 similares).",
-        );
+        setFeedback(formatReclusterFeedback(created, attached));
         reload();
       }
     } catch (err) {
