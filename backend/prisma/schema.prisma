@@ -33,6 +33,12 @@ enum NotificationType {
   INCIDENT_RESOLVED
   INCIDENT_CLOSED
   RECLUSTER_SUGGESTED
+  INCIDENT_RETURNED
+}
+
+enum IncidentCommentKind {
+  GENERAL
+  RETURN
 }
 
 enum ClusterJobStatus {
@@ -43,16 +49,17 @@ enum ClusterJobStatus {
 }
 
 model User {
-  id                 String         @id @default(cuid())
-  email              String         @unique
+  id                 String            @id @default(cuid())
+  email              String            @unique
   passwordHash       String
   name               String
   role               Role
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
-  reportedIncidents  Incident[]     @relation("ReportedIncidents")
-  assignedIncidents  Incident[]     @relation("AssignedIncidents")
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  reportedIncidents  Incident[]        @relation("ReportedIncidents")
+  assignedIncidents  Incident[]        @relation("AssignedIncidents")
   notifications      Notification[]
+  incidentComments   IncidentComment[]
 }
 
 model IncidentCategory {
@@ -81,9 +88,21 @@ model Incident {
   assignee    User?                @relation("AssignedIncidents", fields: [assigneeId], references: [id])
   attachments   IncidentAttachment[]
   notifications Notification[]
+  comments      IncidentComment[]
   clusterMembers IncidentClusterMember[]
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
+}
+
+model IncidentComment {
+  id         String              @id @default(cuid())
+  incidentId String
+  incident   Incident            @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User                @relation(fields: [authorId], references: [id])
+  body       String
+  kind       IncidentCommentKind @default(GENERAL)
+  createdAt  DateTime            @default(now())
 }
 
 model IncidentCluster {

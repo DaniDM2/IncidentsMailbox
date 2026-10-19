@@ -20,6 +20,7 @@ import type { ClusterJobRepository } from "../../domain/repositories/ClusterJobR
 import type { IncidentAttachmentRepository } from "../../domain/repositories/IncidentAttachmentRepository.js";
 import type { IncidentCategoryRepository } from "../../domain/repositories/IncidentCategoryRepository.js";
 import type { IncidentClusterRepository } from "../../domain/repositories/IncidentClusterRepository.js";
+import type { IncidentCommentRepository } from "../../domain/repositories/IncidentCommentRepository.js";
 import type { IncidentRepository } from "../../domain/repositories/IncidentRepository.js";
 import type { NotificationRepository } from "../../domain/repositories/NotificationRepository.js";
 import type { UserRepository } from "../../domain/repositories/UserRepository.js";
@@ -27,6 +28,7 @@ import { AuthService } from "../../domain/services/AuthService.js";
 import type { FileStorage } from "../../domain/services/FileStorage.js";
 import type { GeocodingService } from "../../domain/services/GeocodingService.js";
 import type { LlmService } from "../../domain/services/LlmService.js";
+import { IncidentCommentService } from "../../domain/services/IncidentCommentService.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
 import { IncidentCategoryService } from "../../domain/services/IncidentCategoryService.js";
 import { IncidentClassificationService } from "../../domain/services/IncidentClassificationService.js";
@@ -42,6 +44,7 @@ import { PrismaClusterJobRepository } from "../database/PrismaClusterJobReposito
 import { PrismaIncidentAttachmentRepository } from "../database/PrismaIncidentAttachmentRepository.js";
 import { PrismaIncidentCategoryRepository } from "../database/PrismaIncidentCategoryRepository.js";
 import { PrismaIncidentClusterRepository } from "../database/PrismaIncidentClusterRepository.js";
+import { PrismaIncidentCommentRepository } from "../database/PrismaIncidentCommentRepository.js";
 import { PrismaIncidentRepository } from "../database/PrismaIncidentRepository.js";
 import { PrismaNotificationRepository } from "../database/PrismaNotificationRepository.js";
 import { PrismaUserRepository } from "../database/PrismaUserRepository.js";
@@ -57,6 +60,7 @@ export type AppDependencies = {
   incidentRepository?: IncidentRepository;
   incidentCategoryRepository?: IncidentCategoryRepository;
   incidentAttachmentRepository?: IncidentAttachmentRepository;
+  incidentCommentRepository?: IncidentCommentRepository;
   notificationRepository?: NotificationRepository;
   incidentClusterRepository?: IncidentClusterRepository;
   clusterJobRepository?: ClusterJobRepository;
@@ -79,6 +83,8 @@ export function createApp(deps: AppDependencies = {}) {
   const incidentAttachmentRepository =
     deps.incidentAttachmentRepository ??
     new PrismaIncidentAttachmentRepository();
+  const incidentCommentRepository =
+    deps.incidentCommentRepository ?? new PrismaIncidentCommentRepository();
   const notificationRepository =
     deps.notificationRepository ?? new PrismaNotificationRepository();
   const incidentClusterRepository =
@@ -124,6 +130,12 @@ export function createApp(deps: AppDependencies = {}) {
     incidentClassificationService,
     incidentClusterService,
     incidentClusterRepository,
+    incidentCommentRepository,
+  );
+  const incidentCommentService = new IncidentCommentService(
+    incidentCommentRepository,
+    incidentRepository,
+    userRepository,
   );
   const incidentCategoryService = new IncidentCategoryService(
     incidentCategoryRepository,
@@ -131,7 +143,10 @@ export function createApp(deps: AppDependencies = {}) {
   const notificationService = new NotificationService(notificationRepository);
   const authController = new AuthController(authService);
   const userController = new UserController(userService);
-  const incidentController = new IncidentController(incidentService);
+  const incidentController = new IncidentController(
+    incidentService,
+    incidentCommentService,
+  );
   const incidentCategoryController = new IncidentCategoryController(
     incidentCategoryService,
   );
@@ -256,6 +271,14 @@ export function createApp(deps: AppDependencies = {}) {
 
   api.delete("/incidents/:id", requireAuth, (req, res) => {
     void incidentController.remove(req, res);
+  });
+
+  api.get("/incidents/:id/comments", requireAuth, (req, res) => {
+    void incidentController.listComments(req, res);
+  });
+
+  api.post("/incidents/:id/comments", requireAuth, (req, res) => {
+    void incidentController.addComment(req, res);
   });
 
   api.post(

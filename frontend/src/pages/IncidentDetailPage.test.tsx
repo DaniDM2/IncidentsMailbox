@@ -14,15 +14,28 @@ const addClusterMember = vi.fn();
 const removeClusterMember = vi.fn();
 const updateIncident = vi.fn();
 const uploadIncidentAttachment = vi.fn();
+const listIncidentComments = vi.fn();
+const createIncidentComment = vi.fn();
 const navigate = vi.fn();
 
-vi.mock("../services/incidents", () => ({
-  getIncident: (...args: unknown[]) => getIncident(...args),
-  listAssignees: (...args: unknown[]) => listAssignees(...args),
-  updateIncident: (...args: unknown[]) => updateIncident(...args),
-  uploadIncidentAttachment: (...args: unknown[]) =>
-    uploadIncidentAttachment(...args),
-  deleteIncident: vi.fn(),
+vi.mock("../services/incidents", async () => {
+  const actual = await vi.importActual<typeof import("../services/incidents")>(
+    "../services/incidents",
+  );
+  return {
+    ...actual,
+    getIncident: (...args: unknown[]) => getIncident(...args),
+    listAssignees: (...args: unknown[]) => listAssignees(...args),
+    updateIncident: (...args: unknown[]) => updateIncident(...args),
+    uploadIncidentAttachment: (...args: unknown[]) =>
+      uploadIncidentAttachment(...args),
+    deleteIncident: vi.fn(),
+  };
+});
+
+vi.mock("../services/comments", () => ({
+  listIncidentComments: (...args: unknown[]) => listIncidentComments(...args),
+  createIncidentComment: (...args: unknown[]) => createIncidentComment(...args),
 }));
 
 vi.mock("../services/categories", () => ({
@@ -108,8 +121,20 @@ describe("IncidentDetailPage", () => {
     removeClusterMember.mockReset();
     updateIncident.mockReset();
     uploadIncidentAttachment.mockReset();
+    listIncidentComments.mockReset();
+    createIncidentComment.mockReset();
     navigate.mockReset();
     getIncident.mockResolvedValue(incident);
+    listIncidentComments.mockResolvedValue([]);
+    createIncidentComment.mockResolvedValue({
+      id: "cmt-1",
+      incidentId: "i1",
+      authorId: "tech-1",
+      authorName: "Técnico",
+      body: "Nota",
+      kind: "GENERAL",
+      createdAt: "2026-08-31T11:00:00.000Z",
+    });
     listAssignees.mockResolvedValue([
       {
         id: "tech-1",
@@ -703,5 +728,116 @@ describe("IncidentDetailPage", () => {
     expect(await screen.findByText("Farola rota")).toBeInTheDocument();
     expect(screen.queryByTestId("incident-map")).not.toBeInTheDocument();
     expect(screen.queryByText("Ubicación")).not.toBeInTheDocument();
+  });
+
+  it("hides comments section for citizens", async () => {
+    renderPage(citizen);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(screen.queryByText("Comentarios")).not.toBeInTheDocument();
+    expect(listIncidentComments).not.toHaveBeenCalled();
+  });
+
+  it("hides comment form on closed incidents but still shows history", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "CLOSED",
+      assigneeId: "tech-1",
+    });
+    listIncidentComments.mockResolvedValue([
+      {
+        id: "cmt-1",
+        incidentId: "i1",
+        authorId: "admin-1",
+        authorName: "Admin",
+        body: "Histórico previo",
+        kind: "GENERAL",
+        createdAt: "2026-08-31T11:00:00.000Z",
+      },
+    ]);
+
+    renderPage(admin);
+
+    expect(await screen.findByText("Comentarios")).toBeInTheDocument();
+    expect(await screen.findByText("Histórico previo")).toBeInTheDocument();
+    expect(
+      screen.getByText("No se pueden añadir comentarios en incidencias cerradas."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Añadir comentario" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows comments for staff and lets them add one", async () => {
+    const user = userEvent.setup();
+    listIncidentComments.mockResolvedValue([
+      {
+        id: "cmt-1",
+        incidentId: "i1",
+        authorId: "admin-1",
+        authorName: "Admin",
+        body: "Revisar de nuevo",
+        kind: "RETURN",
+        createdAt: "2026-08-31T11:00:00.000Z",
+      },
+    ]);
+    getIncident.mockResolvedValue({
+      ...incident,
+      assigneeId: "tech-1",
+      status: "IN_PROGRESS",
+    });
+
+    renderPage(technician);
+
+    expect(await screen.findByText("Comentarios")).toBeInTheDocument();
+    expect(await screen.findByText("Revisar de nuevo")).toBeInTheDocument();
+    expect(screen.getByText("Devolución")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/nuevo comentario/i), "Hecho");
+    await user.click(screen.getByRole("button", { name: "Añadir comentario" }));
+
+    await waitFor(() => {
+      expect(createIncidentComment).toHaveBeenCalledWith("i1", "Hecho");
+    });
+  });
+
+  it("requires return comment when admin returns a resolved assigned incident", async () => {
+    const user = userEvent.setup();
+    getIncident.mockResolvedValue({
+      ...incident,
+      status: "RESOLVED",
+      assigneeId: "tech-1",
+      assigneeName: "Técnico",
+    });
+    updateIncident.mockResolvedValue({
+      ...incident,
+      status: "IN_PROGRESS",
+      assigneeId: "tech-1",
+    });
+
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Estado"), "IN_PROGRESS");
+
+    expect(
+      await screen.findByLabelText(/motivo de devolución/i),
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText(/motivo de devolución/i),
+      "No está resuelta",
+    );
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(updateIncident).toHaveBeenCalledWith("i1", {
+        status: "IN_PROGRESS",
+        priority: "MEDIUM",
+        assigneeId: "tech-1",
+        categoryId: "cat-1",
+        returnComment: "No está resuelta",
+      });
+    });
   });
 });

@@ -9,6 +9,16 @@ export type IncidentStatus =
 
 export type IncidentPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
+export function isIncidentReturnTransition(
+  from: IncidentStatus,
+  to: IncidentStatus,
+): boolean {
+  return (
+    (from === "RESOLVED" && (to === "IN_PROGRESS" || to === "OPEN")) ||
+    (from === "CLOSED" && to === "IN_PROGRESS")
+  );
+}
+
 export type PublicIncidentAttachment = {
   id: string;
   fileName: string;
@@ -146,6 +156,7 @@ export async function updateIncident(
     categoryId?: string | null;
     assigneeId?: string | null;
     closeCluster?: boolean;
+    returnComment?: string;
   },
 ): Promise<PublicIncident> {
   const response = await fetch(`${apiBase}/incidents/${id}`, {

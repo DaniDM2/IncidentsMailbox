@@ -8,6 +8,7 @@ import { FakePasswordHasher } from "../../test/FakePasswordHasher.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
 import { InMemoryIncidentClusterRepository } from "../../test/InMemoryIncidentClusterRepository.js";
+import { InMemoryIncidentCommentRepository } from "../../test/InMemoryIncidentCommentRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
@@ -21,6 +22,7 @@ describe("incidents HTTP", () => {
   let incidents: InMemoryIncidentRepository;
   let categories: InMemoryIncidentCategoryRepository;
   let attachments: InMemoryIncidentAttachmentRepository;
+  let comments: InMemoryIncidentCommentRepository;
   let notifications: InMemoryNotificationRepository;
   let clusters: InMemoryIncidentClusterRepository;
   let files: FakeFileStorage;
@@ -33,19 +35,21 @@ describe("incidents HTTP", () => {
     incidents = new InMemoryIncidentRepository();
     categories = new InMemoryIncidentCategoryRepository();
     attachments = new InMemoryIncidentAttachmentRepository();
+    comments = new InMemoryIncidentCommentRepository();
     notifications = new InMemoryNotificationRepository();
     clusters = new InMemoryIncidentClusterRepository();
     files = new FakeFileStorage();
     llm = new FakeLlmService("pong", false);
     tokens = new JwtTokenService(JWT_SECRET);
 
-    seedDemoUsers(users);
+    seedDemoUsers(users, ["citizen", "technician", "admin", "techLead"]);
 
     app = createApp({
       userRepository: users,
       incidentRepository: incidents,
       incidentCategoryRepository: categories,
       incidentAttachmentRepository: attachments,
+      incidentCommentRepository: comments,
       notificationRepository: notifications,
       incidentClusterRepository: clusters,
       fileStorage: files,
@@ -926,5 +930,146 @@ describe("incidents HTTP", () => {
     expect(res.body.status).toBe("CLOSED");
     expect((await incidents.findById("i2"))?.status).toBe("CLOSED");
     expect(await clusters.findByIdWithMembers("c1")).toBeNull();
+  });
+
+  describe("comments", () => {
+    beforeEach(() => {
+      const now = new Date();
+      incidents.seed({
+        id: "i1",
+        title: "Farola",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "IN_PROGRESS",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    it("lets staff add and list comments", async () => {
+      const created = await request(app)
+        .post("/api/incidents/i1/comments")
+        .set("Cookie", cookieFor("tech-1", "TECHNICIAN"))
+        .send({ body: "Revisado" });
+
+      expect(created.status).toBe(201);
+      expect(created.body).toMatchObject({
+        body: "Revisado",
+        kind: "GENERAL",
+        authorId: "tech-1",
+      });
+
+      const listed = await request(app)
+        .get("/api/incidents/i1/comments")
+        .set("Cookie", cookieFor("admin-1", "ADMIN"));
+
+      expect(listed.status).toBe(200);
+      expect(listed.body).toHaveLength(1);
+      expect(listed.body[0].body).toBe("Revisado");
+    });
+
+    it("forbids citizens from comments", async () => {
+      const listed = await request(app)
+        .get("/api/incidents/i1/comments")
+        .set("Cookie", cookieFor("citizen-1", "CITIZEN"));
+      expect(listed.status).toBe(403);
+
+      const created = await request(app)
+        .post("/api/incidents/i1/comments")
+        .set("Cookie", cookieFor("citizen-1", "CITIZEN"))
+        .send({ body: "No" });
+      expect(created.status).toBe(403);
+    });
+
+    it("rejects adding comments on closed incidents", async () => {
+      const now = new Date();
+      incidents.seed({
+        id: "i-closed",
+        title: "Cerrada",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "CLOSED",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const created = await request(app)
+        .post("/api/incidents/i-closed/comments")
+        .set("Cookie", cookieFor("admin-1", "ADMIN"))
+        .send({ body: "No" });
+
+      expect(created.status).toBe(400);
+      expect(created.body.error).toMatch(/closed/i);
+    });
+  });
+
+  describe("return incident", () => {
+    beforeEach(() => {
+      const now = new Date();
+      incidents.seed({
+        id: "i1",
+        title: "Farola",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "RESOLVED",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    it("returns 400 when returning without returnComment", async () => {
+      const res = await request(app)
+        .patch("/api/incidents/i1")
+        .set("Cookie", cookieFor("admin-1", "ADMIN"))
+        .send({ status: "IN_PROGRESS" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/returnComment/i);
+    });
+
+    it("returns incident with returnComment and notifies assignee", async () => {
+      const res = await request(app)
+        .patch("/api/incidents/i1")
+        .set("Cookie", cookieFor("admin-1", "ADMIN"))
+        .send({
+          status: "IN_PROGRESS",
+          returnComment: "No está resuelta",
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe("IN_PROGRESS");
+
+      const history = await request(app)
+        .get("/api/incidents/i1/comments")
+        .set("Cookie", cookieFor("tech-1", "TECHNICIAN"));
+      expect(history.status).toBe(200);
+      expect(history.body).toHaveLength(1);
+      expect(history.body[0]).toMatchObject({
+        kind: "RETURN",
+        body: "No está resuelta",
+      });
+
+      const notifs = await notifications.listByUser("tech-1");
+      expect(notifs).toHaveLength(1);
+      expect(notifs[0]?.type).toBe("INCIDENT_RETURNED");
+    });
   });
 });

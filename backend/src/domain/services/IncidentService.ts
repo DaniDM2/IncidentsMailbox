@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  isIncidentReturnTransition,
   toPublicIncident,
   type IncidentPriority,
   type IncidentStatus,
@@ -26,6 +27,7 @@ import {
 } from "../entities/User.js";
 import type { IncidentAttachmentRepository } from "../repositories/IncidentAttachmentRepository.js";
 import type { IncidentCategoryRepository } from "../repositories/IncidentCategoryRepository.js";
+import type { IncidentCommentRepository } from "../repositories/IncidentCommentRepository.js";
 import type {
   IncidentRepository,
   IncidentListItem,
@@ -62,6 +64,7 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const MAX_RETURN_COMMENT_LENGTH = 1000;
 
 export type Actor = {
   userId: string;
@@ -92,6 +95,8 @@ export type UpdateIncidentData = {
   assigneeId?: string | null;
   /** Required when closing an incident that belongs to a cluster. */
   closeCluster?: boolean;
+  /** Required when returning an assigned incident (see isIncidentReturnTransition). */
+  returnComment?: string;
 };
 
 export type UploadAttachmentData = {
@@ -161,6 +166,7 @@ export class IncidentService {
     private readonly classification: IncidentClassificationService,
     private readonly clusters: IncidentClusterService | null = null,
     private readonly clusterRepository: IncidentClusterRepository | null = null,
+    private readonly comments: IncidentCommentRepository | null = null,
   ) {}
 
   async create(actor: Actor, data: CreateIncidentData): Promise<PublicIncident> {
@@ -542,6 +548,17 @@ export class IncidentService {
       }
     }
 
+    const returningIncident =
+      patch.status !== undefined &&
+      patch.status !== incident.status &&
+      isIncidentReturnTransition(incident.status, patch.status) &&
+      effectiveAssigneeId !== null;
+
+    let returnCommentBody: string | undefined;
+    if (returningIncident) {
+      returnCommentBody = this.assertReturnComment(data.returnComment);
+    }
+
     await this.incidents.update(id, patch);
 
     if (
@@ -567,6 +584,16 @@ export class IncidentService {
       patch.status === "RESOLVED"
     ) {
       await this.notifyResolved(actor.userId, id, incident.title);
+    }
+
+    if (returningIncident && returnCommentBody && effectiveAssigneeId) {
+      await this.applyReturnSideEffects(
+        actor.userId,
+        id,
+        incident.title,
+        effectiveAssigneeId,
+        returnCommentBody,
+      );
     }
 
     if (closingIncident) {
@@ -799,6 +826,52 @@ export class IncidentService {
     ) {
       throw new ForbiddenError("Incident is assigned to another technician");
     }
+  }
+
+  private assertReturnComment(returnComment: string | undefined): string {
+    const trimmed = returnComment?.trim() ?? "";
+    if (!trimmed) {
+      throw new ValidationError(
+        "returnComment is required when returning an assigned incident",
+      );
+    }
+    if (trimmed.length > MAX_RETURN_COMMENT_LENGTH) {
+      throw new ValidationError(
+        `returnComment must be at most ${MAX_RETURN_COMMENT_LENGTH} characters`,
+      );
+    }
+    return trimmed;
+  }
+
+  private async applyReturnSideEffects(
+    authorId: string,
+    incidentId: string,
+    title: string,
+    assigneeId: string,
+    body: string,
+  ): Promise<void> {
+    if (this.comments) {
+      await this.comments.create({
+        incidentId,
+        authorId,
+        body,
+        kind: "RETURN",
+      });
+    }
+    await this.notifyReturned(assigneeId, incidentId, title);
+  }
+
+  private async notifyReturned(
+    assigneeId: string,
+    incidentId: string,
+    title: string,
+  ): Promise<void> {
+    await this.notifications.create({
+      userId: assigneeId,
+      type: "INCIDENT_RETURNED",
+      incidentId,
+      message: `Te han devuelto la incidencia «${title}»`,
+    });
   }
 
   private async notifyAssignment(

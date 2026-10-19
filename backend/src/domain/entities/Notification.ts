@@ -2,7 +2,8 @@ export type NotificationType =
   | "INCIDENT_ASSIGNED"
   | "INCIDENT_RESOLVED"
   | "INCIDENT_CLOSED"
-  | "RECLUSTER_SUGGESTED";
+  | "RECLUSTER_SUGGESTED"
+  | "INCIDENT_RETURNED";
 
 export type Notification = {
   id: string;

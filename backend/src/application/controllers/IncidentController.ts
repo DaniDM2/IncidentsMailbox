@@ -10,6 +10,7 @@ import {
   ServiceUnavailableError,
   ValidationError,
 } from "../../domain/errors.js";
+import { IncidentCommentService } from "../../domain/services/IncidentCommentService.js";
 import { IncidentService } from "../../domain/services/IncidentService.js";
 import type { ListIncidentsOptions } from "../../domain/repositories/IncidentRepository.js";
 import type { AuthenticatedRequest } from "../middleware/authMiddleware.js";
@@ -54,7 +55,10 @@ function actorFrom(req: AuthenticatedRequest) {
 }
 
 export class IncidentController {
-  constructor(private readonly incidents: IncidentService) {}
+  constructor(
+    private readonly incidents: IncidentService,
+    private readonly comments: IncidentCommentService,
+  ) {}
 
   async create(req: AuthenticatedRequest, res: Response): Promise<void> {
     const title =
@@ -283,6 +287,7 @@ export class IncidentController {
       categoryId?: string | null;
       assigneeId?: string | null;
       closeCluster?: boolean;
+      returnComment?: string;
     } = {};
 
     if (typeof req.body?.title === "string") data.title = req.body.title;
@@ -323,10 +328,50 @@ export class IncidentController {
     if (typeof req.body?.closeCluster === "boolean") {
       data.closeCluster = req.body.closeCluster;
     }
+    if (typeof req.body?.returnComment === "string") {
+      data.returnComment = req.body.returnComment;
+    }
 
     try {
       const incident = await this.incidents.update(actorFrom(req), id, data);
       res.status(200).json(incident);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async listComments(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    if (!id) {
+      res.status(400).json({ error: "Incident id is required" });
+      return;
+    }
+
+    try {
+      const comments = await this.comments.list(actorFrom(req), id);
+      res.status(200).json(comments);
+    } catch (error) {
+      this.handleError(error, res);
+    }
+  }
+
+  async addComment(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    if (!id) {
+      res.status(400).json({ error: "Incident id is required" });
+      return;
+    }
+
+    const body =
+      typeof req.body?.body === "string" ? req.body.body : undefined;
+    if (body === undefined) {
+      res.status(400).json({ error: "Comment body is required" });
+      return;
+    }
+
+    try {
+      const comment = await this.comments.add(actorFrom(req), id, body);
+      res.status(201).json(comment);
     } catch (error) {
       this.handleError(error, res);
     }

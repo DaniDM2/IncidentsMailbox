@@ -7,6 +7,7 @@ import { FakeLlmService } from "../../test/FakeLlmService.js";
 import { InMemoryIncidentAttachmentRepository } from "../../test/InMemoryIncidentAttachmentRepository.js";
 import { InMemoryIncidentCategoryRepository } from "../../test/InMemoryIncidentCategoryRepository.js";
 import { InMemoryIncidentClusterRepository } from "../../test/InMemoryIncidentClusterRepository.js";
+import { InMemoryIncidentCommentRepository } from "../../test/InMemoryIncidentCommentRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
 import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
 import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
@@ -19,6 +20,7 @@ function setup(llmResponse = "pong") {
   const attachments = new InMemoryIncidentAttachmentRepository();
   const notifications = new InMemoryNotificationRepository();
   const clusters = new InMemoryIncidentClusterRepository();
+  const comments = new InMemoryIncidentCommentRepository();
   const files = new FakeFileStorage();
   const llm = new FakeLlmService(llmResponse);
   const classification = new IncidentClassificationService(llm, categories);
@@ -32,6 +34,7 @@ function setup(llmResponse = "pong") {
     classification,
     null,
     clusters,
+    comments,
   );
 
   seedDemoUsers(users, ["citizen", "technician", "admin", "techLead"]);
@@ -45,6 +48,7 @@ function setup(llmResponse = "pong") {
     files,
     notifications,
     clusters,
+    comments,
     llm,
     classification,
   };
@@ -1950,6 +1954,191 @@ describe("IncidentService", () => {
         { assigneeId: "missing" },
       ),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  describe("return incident", () => {
+    function seedResolvedAssigned(
+      incidents: InMemoryIncidentRepository,
+      overrides: { status?: "RESOLVED" | "CLOSED"; title?: string } = {},
+    ) {
+      const now = new Date();
+      incidents.seed({
+        id: "i1",
+        title: overrides.title ?? "Farola",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: overrides.status ?? "RESOLVED",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    it("requires returnComment when admin returns RESOLVED to IN_PROGRESS", async () => {
+      const { service, incidents } = setup();
+      seedResolvedAssigned(incidents);
+
+      await expect(
+        service.update(
+          { userId: "admin-1", role: "ADMIN" },
+          "i1",
+          { status: "IN_PROGRESS" },
+        ),
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it("returns RESOLVED to IN_PROGRESS with comment and notifies assignee", async () => {
+      const { service, incidents, comments, notifications } = setup();
+      seedResolvedAssigned(incidents);
+
+      const updated = await service.update(
+        { userId: "admin-1", role: "ADMIN" },
+        "i1",
+        {
+          status: "IN_PROGRESS",
+          returnComment: "  Sigue sin resolverse  ",
+        },
+      );
+
+      expect(updated.status).toBe("IN_PROGRESS");
+      const history = await comments.listByIncident("i1");
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({
+        authorId: "admin-1",
+        body: "Sigue sin resolverse",
+        kind: "RETURN",
+      });
+      const techNotifs = await notifications.listByUser("tech-1");
+      expect(techNotifs).toHaveLength(1);
+      expect(techNotifs[0]).toMatchObject({
+        type: "INCIDENT_RETURNED",
+        incidentId: "i1",
+        message: "Te han devuelto la incidencia «Farola»",
+      });
+    });
+
+    it("requires returnComment for CLOSED to IN_PROGRESS with assignee", async () => {
+      const { service, incidents } = setup();
+      seedResolvedAssigned(incidents, { status: "CLOSED" });
+
+      await expect(
+        service.update(
+          { userId: demoUsers.techLead.id, role: "TECH_LEAD" },
+          "i1",
+          { status: "IN_PROGRESS" },
+        ),
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it("returns CLOSED to IN_PROGRESS with comment and notifies assignee", async () => {
+      const { service, incidents, comments, notifications } = setup();
+      seedResolvedAssigned(incidents, { status: "CLOSED", title: "Basura" });
+
+      await service.update(
+        { userId: demoUsers.techLead.id, role: "TECH_LEAD" },
+        "i1",
+        {
+          status: "IN_PROGRESS",
+          returnComment: "Se reabre: no estaba cerrada bien",
+        },
+      );
+
+      expect((await comments.listByIncident("i1"))[0]?.kind).toBe("RETURN");
+      expect(await notifications.listByUser("tech-1")).toHaveLength(1);
+    });
+
+    it("requires returnComment for RESOLVED to OPEN with assignee", async () => {
+      const { service, incidents } = setup();
+      seedResolvedAssigned(incidents);
+
+      await expect(
+        service.update(
+          { userId: "admin-1", role: "ADMIN" },
+          "i1",
+          { status: "OPEN" },
+        ),
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it("returns RESOLVED to OPEN with comment and notifies assignee", async () => {
+      const { service, incidents, comments, notifications } = setup();
+      seedResolvedAssigned(incidents);
+
+      await service.update(
+        { userId: "admin-1", role: "ADMIN" },
+        "i1",
+        { status: "OPEN", returnComment: "Hay que reasignar flujo" },
+      );
+
+      expect((await comments.listByIncident("i1"))[0]?.body).toBe(
+        "Hay que reasignar flujo",
+      );
+      expect(await notifications.listByUser("tech-1")).toHaveLength(1);
+    });
+
+    it("does not require returnComment when returning without assignee", async () => {
+      const { service, incidents, comments, notifications } = setup();
+      const now = new Date();
+      incidents.seed({
+        id: "i1",
+        title: "Sin asignar",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "RESOLVED",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const updated = await service.update(
+        { userId: "admin-1", role: "ADMIN" },
+        "i1",
+        { status: "IN_PROGRESS" },
+      );
+
+      expect(updated.status).toBe("IN_PROGRESS");
+      expect(await comments.listByIncident("i1")).toHaveLength(0);
+      expect(await notifications.listByUser("tech-1")).toHaveLength(0);
+    });
+
+    it("does not require returnComment for other status changes", async () => {
+      const { service, incidents, comments, notifications } = setup();
+      const now = new Date();
+      incidents.seed({
+        id: "i1",
+        title: "Cierre",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "RESOLVED",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: "tech-1",
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      await service.update(
+        { userId: "admin-1", role: "ADMIN" },
+        "i1",
+        { status: "CLOSED" },
+      );
+
+      expect(await comments.listByIncident("i1")).toHaveLength(0);
+      expect(await notifications.listByUser("tech-1")).toHaveLength(0);
+    });
   });
 
   describe("classifyBulk", () => {

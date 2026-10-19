@@ -8,6 +8,16 @@ export type IncidentStatus =
 
 export type IncidentPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
+export function isIncidentReturnTransition(
+  from: IncidentStatus,
+  to: IncidentStatus,
+): boolean {
+  return (
+    (from === "RESOLVED" && (to === "IN_PROGRESS" || to === "OPEN")) ||
+    (from === "CLOSED" && to === "IN_PROGRESS")
+  );
+}
+
 export type Incident = {
   id: string;
   title: string;
