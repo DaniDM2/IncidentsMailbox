@@ -2,6 +2,28 @@ import { Link } from "react-router-dom";
 import type { PublicNotification } from "../services/notifications";
 import { formatDate } from "../pages/incidentLabels";
 
+export type NotificationAction = {
+  to: string;
+  state?: { autoRecluster: true };
+  label: string;
+};
+
+export function notificationPrimaryAction(
+  notification: PublicNotification,
+): NotificationAction {
+  if (notification.type === "RECLUSTER_SUGGESTED") {
+    return {
+      to: "/incidents",
+      state: { autoRecluster: true },
+      label: "Reagrupar con IA",
+    };
+  }
+  return {
+    to: `/incidents/${notification.incidentId}`,
+    label: "Ver incidencia",
+  };
+}
+
 type NotificationPanelProps = {
   id: string;
   notifications: PublicNotification[];
@@ -82,39 +104,43 @@ export function NotificationPanel({
           </p>
         ) : (
           <ul className="flex flex-col">
-            {notifications.map((notification) => (
-              <li
-                key={notification.id}
-                className={`border-b border-[var(--border)] py-3 last:border-b-0 ${
-                  notification.readAt ? "opacity-70" : ""
-                }`}
-              >
-                <p className="text-sm font-semibold text-[var(--ink)]">
-                  {notification.message}
-                </p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  {formatDate(notification.createdAt)}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Link
-                    to={`/incidents/${notification.incidentId}`}
-                    onClick={() => onViewIncident(notification)}
-                    className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--accent)]"
-                  >
-                    Ver incidencia
-                  </Link>
-                  {!notification.readAt && (
-                    <button
-                      type="button"
-                      onClick={() => void onMarkRead(notification)}
-                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
+            {notifications.map((notification) => {
+              const action = notificationPrimaryAction(notification);
+              return (
+                <li
+                  key={notification.id}
+                  className={`border-b border-[var(--border)] py-3 last:border-b-0 ${
+                    notification.readAt ? "opacity-70" : ""
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-[var(--ink)]">
+                    {notification.message}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    {formatDate(notification.createdAt)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Link
+                      to={action.to}
+                      state={action.state}
+                      onClick={() => onViewIncident(notification)}
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--accent)]"
                     >
-                      Marcar leída
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
+                      {action.label}
+                    </Link>
+                    {!notification.readAt && (
+                      <button
+                        type="button"
+                        onClick={() => void onMarkRead(notification)}
+                        className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]"
+                      >
+                        Marcar leída
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

@@ -254,7 +254,7 @@ export class IncidentService {
     }
 
     if (this.clusters) {
-      void this.clusters.tryAttachNewIncident(incident);
+      void this.clusters.onIncidentCreated(incident, actor.userId);
     }
 
     return this.toPublic(incident.id, actor);

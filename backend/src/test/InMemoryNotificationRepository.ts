@@ -1,4 +1,7 @@
-import type { Notification } from "../domain/entities/Notification.js";
+import type {
+  Notification,
+  NotificationType,
+} from "../domain/entities/Notification.js";
 import type {
   CreateNotificationInput,
   NotificationRepository,
@@ -7,6 +10,10 @@ import type {
 export class InMemoryNotificationRepository implements NotificationRepository {
   private notifications = new Map<string, Notification>();
   private seq = 0;
+
+  seed(notification: Notification): void {
+    this.notifications.set(notification.id, { ...notification });
+  }
 
   async create(input: CreateNotificationInput): Promise<Notification> {
     this.seq += 1;
@@ -33,6 +40,19 @@ export class InMemoryNotificationRepository implements NotificationRepository {
   async findById(id: string): Promise<Notification | null> {
     const notification = this.notifications.get(id);
     return notification ? { ...notification } : null;
+  }
+
+  async findLatestByType(type: NotificationType): Promise<Notification | null> {
+    let latest: Notification | null = null;
+    for (const notification of this.notifications.values()) {
+      if (notification.type !== type) {
+        continue;
+      }
+      if (!latest || notification.createdAt > latest.createdAt) {
+        latest = notification;
+      }
+    }
+    return latest ? { ...latest } : null;
   }
 
   async markRead(id: string, readAt: Date): Promise<Notification> {

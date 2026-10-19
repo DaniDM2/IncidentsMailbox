@@ -3,10 +3,17 @@ import { FakeLlmService } from "../../test/FakeLlmService.js";
 import { InMemoryClusterJobRepository } from "../../test/InMemoryClusterJobRepository.js";
 import { InMemoryIncidentClusterRepository } from "../../test/InMemoryIncidentClusterRepository.js";
 import { InMemoryIncidentRepository } from "../../test/InMemoryIncidentRepository.js";
+import { InMemoryNotificationRepository } from "../../test/InMemoryNotificationRepository.js";
+import { InMemoryUserRepository } from "../../test/InMemoryUserRepository.js";
 import { ForbiddenError, ServiceUnavailableError } from "../errors.js";
-import { IncidentClusteringService } from "./IncidentClusteringService.js";
+import {
+  IncidentClusteringService,
+  RECLUSTER_SUGGEST_COOLDOWN_MS,
+  RECLUSTER_SUGGEST_THRESHOLD,
+} from "./IncidentClusteringService.js";
 import { IncidentClusterService } from "./IncidentClusterService.js";
 import type { Incident } from "../entities/Incident.js";
+import type { User } from "../entities/User.js";
 
 function makeIncident(
   id: string,
@@ -31,10 +38,22 @@ function makeIncident(
   };
 }
 
+function makeUser(id: string, role: User["role"]): User {
+  return {
+    id,
+    email: `${id}@example.com`,
+    passwordHash: "hash",
+    name: id,
+    role,
+  };
+}
+
 describe("IncidentClusterService", () => {
   let clusters: InMemoryIncidentClusterRepository;
   let jobs: InMemoryClusterJobRepository;
   let incidents: InMemoryIncidentRepository;
+  let users: InMemoryUserRepository;
+  let notifications: InMemoryNotificationRepository;
   let llm: FakeLlmService;
   let service: IncidentClusterService;
   let pendingWork: Array<() => Promise<void>>;
@@ -46,6 +65,11 @@ describe("IncidentClusterService", () => {
     clusters = new InMemoryIncidentClusterRepository();
     jobs = new InMemoryClusterJobRepository();
     incidents = new InMemoryIncidentRepository();
+    users = new InMemoryUserRepository();
+    notifications = new InMemoryNotificationRepository();
+    users.seed(makeUser("admin-1", "ADMIN"));
+    users.seed(makeUser("admin-2", "ADMIN"));
+    users.seed(makeUser("tech-lead-1", "TECH_LEAD"));
     llm = new FakeLlmService(
       JSON.stringify({
         groups: [
@@ -62,6 +86,8 @@ describe("IncidentClusterService", () => {
       jobs,
       incidents,
       new IncidentClusteringService(llm),
+      users,
+      notifications,
       (work) => {
         pendingWork.push(work);
       },
@@ -79,6 +105,36 @@ describe("IncidentClusterService", () => {
       });
     }
   });
+
+  function clusterDefaultIncidents(): void {
+    clusters.seedCluster(
+      {
+        id: "defaults",
+        summary: "Ya agrupadas",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      ["i1", "i2", "i3", "i4", "i5", "i6"],
+    );
+  }
+
+  function seedUngrouped(count: number): Incident[] {
+    const seeded: Incident[] = [];
+    for (let i = 1; i <= count; i += 1) {
+      const id = `u${i}`;
+      const incident = makeIncident(id);
+      incidents.seed(incident);
+      clusters.seedIncident({
+        id: incident.id,
+        title: incident.title,
+        address: incident.address,
+        status: incident.status,
+        createdAt: incident.createdAt,
+      });
+      seeded.push(incident);
+    }
+    return seeded;
+  }
 
   async function flushJobs(): Promise<void> {
     const work = [...pendingWork];
@@ -430,6 +486,149 @@ describe("IncidentClusterService", () => {
 
     await expect(
       service.tryAttachNewIncident(makeIncident("i6")),
+    ).resolves.toBeUndefined();
+  });
+
+  it("does not suggest recluster below threshold", async () => {
+    clusterDefaultIncidents();
+    seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD - 1);
+
+    await service.maybeSuggestRecluster("u1", "citizen-1");
+
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+    expect(await notifications.listByUser("admin-2")).toHaveLength(0);
+    expect(await notifications.listByUser("tech-lead-1")).toHaveLength(0);
+  });
+
+  it("suggests recluster at threshold to admins and tech leads except actor", async () => {
+    clusterDefaultIncidents();
+    seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD);
+
+    await service.maybeSuggestRecluster("u1", "admin-1");
+
+    const admin1 = await notifications.listByUser("admin-1");
+    const admin2 = await notifications.listByUser("admin-2");
+    const techLead = await notifications.listByUser("tech-lead-1");
+    expect(admin1).toHaveLength(0);
+    expect(admin2).toHaveLength(1);
+    expect(admin2[0]?.type).toBe("RECLUSTER_SUGGESTED");
+    expect(admin2[0]?.incidentId).toBe("u1");
+    expect(admin2[0]?.message).toContain(
+      `${RECLUSTER_SUGGEST_THRESHOLD} incidencias sin agrupar`,
+    );
+    expect(techLead).toHaveLength(1);
+    expect(techLead[0]?.type).toBe("RECLUSTER_SUGGESTED");
+  });
+
+  it("does not suggest recluster when a job is pending", async () => {
+    clusterDefaultIncidents();
+    seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD);
+    jobs.seed({
+      id: "job-active",
+      status: "PENDING",
+      createdById: "admin-1",
+      incidentIds: [],
+      error: null,
+      result: null,
+      createdAt: new Date(),
+      startedAt: null,
+      completedAt: null,
+    });
+
+    await service.maybeSuggestRecluster("u1", "citizen-1");
+
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+  });
+
+  it("does not suggest recluster when a job is running", async () => {
+    clusterDefaultIncidents();
+    seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD);
+    jobs.seed({
+      id: "job-running",
+      status: "RUNNING",
+      createdById: "admin-1",
+      incidentIds: [],
+      error: null,
+      result: null,
+      createdAt: new Date(),
+      startedAt: new Date(),
+      completedAt: null,
+    });
+
+    await service.maybeSuggestRecluster("u1", "citizen-1");
+
+    expect(await notifications.listByUser("admin-2")).toHaveLength(0);
+  });
+
+  it("does not suggest recluster within cooldown", async () => {
+    clusterDefaultIncidents();
+    seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD);
+    notifications.seed({
+      id: "n-old",
+      userId: "admin-2",
+      type: "RECLUSTER_SUGGESTED",
+      incidentId: "u1",
+      message: "prev",
+      readAt: null,
+      createdAt: new Date(Date.now() - RECLUSTER_SUGGEST_COOLDOWN_MS / 2),
+    });
+
+    await service.maybeSuggestRecluster("u1", "citizen-1");
+
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+    expect(await notifications.listByUser("tech-lead-1")).toHaveLength(0);
+  });
+
+  it("suggests recluster after cooldown expires", async () => {
+    clusterDefaultIncidents();
+    seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD);
+    notifications.seed({
+      id: "n-old",
+      userId: "admin-2",
+      type: "RECLUSTER_SUGGESTED",
+      incidentId: "u1",
+      message: "prev",
+      readAt: null,
+      createdAt: new Date(Date.now() - RECLUSTER_SUGGEST_COOLDOWN_MS - 1),
+    });
+
+    await service.maybeSuggestRecluster("u1", "citizen-1");
+
+    expect(await notifications.listByUser("admin-1")).toHaveLength(1);
+    expect(await notifications.listByUser("admin-2")).toHaveLength(2);
+    expect(await notifications.listByUser("tech-lead-1")).toHaveLength(1);
+  });
+
+  it("onIncidentCreated does not suggest when attach drops below threshold", async () => {
+    clusterDefaultIncidents();
+    const ungrouped = seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD);
+    const trigger = ungrouped[ungrouped.length - 1]!;
+    llm.setResponse(JSON.stringify({ clusterIds: ["defaults"] }));
+
+    await service.onIncidentCreated(trigger, "citizen-1");
+
+    expect(await clusters.hasMember("defaults", trigger.id)).toBe(true);
+    expect(await notifications.listByUser("admin-1")).toHaveLength(0);
+  });
+
+  it("maybeSuggestRecluster swallows notification errors", async () => {
+    clusterDefaultIncidents();
+    seedUngrouped(RECLUSTER_SUGGEST_THRESHOLD);
+    const broken = new InMemoryNotificationRepository();
+    broken.findLatestByType = async () => {
+      throw new Error("boom");
+    };
+    const resilient = new IncidentClusterService(
+      clusters,
+      jobs,
+      incidents,
+      new IncidentClusteringService(llm),
+      users,
+      broken,
+    );
+
+    await expect(
+      resilient.maybeSuggestRecluster("u1", "citizen-1"),
     ).resolves.toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   listClusters,
@@ -10,6 +10,7 @@ import {
 type IncidentClustersSectionProps = {
   selectedIncidentIds?: string[];
   showReclusterAction?: boolean;
+  autoStartRecluster?: boolean;
 };
 
 function formatDateRange(
@@ -55,6 +56,7 @@ export function formatReclusterFeedback(
 export function IncidentClustersSection({
   selectedIncidentIds = [],
   showReclusterAction = true,
+  autoStartRecluster = false,
 }: IncidentClustersSectionProps) {
   const [clusters, setClusters] = useState<PublicIncidentCluster[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +65,7 @@ export function IncidentClustersSection({
   const [feedbackTone, setFeedbackTone] = useState<"info" | "error">("info");
   const [reclustering, setReclustering] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const didAutoStart = useRef(false);
 
   const reload = useCallback(() => {
     setReloadKey((key) => key + 1);
@@ -96,7 +99,7 @@ export function IncidentClustersSection({
     };
   }, [reloadKey]);
 
-  async function handleRecluster() {
+  const handleRecluster = useCallback(async () => {
     setReclustering(true);
     setFeedback(null);
     setFeedbackTone("info");
@@ -129,7 +132,15 @@ export function IncidentClustersSection({
     } finally {
       setReclustering(false);
     }
-  }
+  }, [reload, selectedIncidentIds]);
+
+  useEffect(() => {
+    if (!autoStartRecluster || !showReclusterAction || didAutoStart.current) {
+      return;
+    }
+    didAutoStart.current = true;
+    void handleRecluster();
+  }, [autoStartRecluster, handleRecluster, showReclusterAction]);
 
   return (
     <section className="mt-8 flex flex-col gap-4" aria-labelledby="clusters-heading">

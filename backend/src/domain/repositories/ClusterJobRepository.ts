@@ -21,4 +21,5 @@ export interface ClusterJobRepository {
   create(input: CreateClusterJobInput): Promise<ClusterJob>;
   findById(id: string): Promise<ClusterJob | null>;
   update(id: string, input: UpdateClusterJobInput): Promise<ClusterJob>;
+  hasActive(): Promise<boolean>;
 }

@@ -265,4 +265,36 @@ describe("NotificationBell", () => {
       screen.queryByRole("heading", { name: "Notificaciones" }),
     ).not.toBeInTheDocument();
   });
+
+  it("navigates to incidents recluster for RECLUSTER_SUGGESTED", async () => {
+    const user = userEvent.setup();
+    listNotifications.mockResolvedValue([
+      {
+        ...sampleNotification,
+        type: "RECLUSTER_SUGGESTED",
+        message: "Hay 10 incidencias sin agrupar. Considera lanzar el agrupado de clusters.",
+      },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<NotificationBell />} />
+          <Route path="/incidents" element={<p>Listado incidencias</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    );
+    await user.click(
+      await screen.findByRole("link", { name: "Reagrupar con IA" }),
+    );
+
+    expect(await screen.findByText("Listado incidencias")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Notificaciones" }),
+    ).not.toBeInTheDocument();
+  });
 });

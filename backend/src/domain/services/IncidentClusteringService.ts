@@ -4,6 +4,8 @@ import type { LlmService } from "./LlmService.js";
 export const MIN_CLUSTER_SIZE = 5;
 export const MAX_RECLUSTER_INCIDENTS = 100;
 export const MAX_DESCRIPTION_CHARS = 200;
+export const RECLUSTER_SUGGEST_THRESHOLD = 10;
+export const RECLUSTER_SUGGEST_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 export type ClusteringCandidate = {
   id: string;

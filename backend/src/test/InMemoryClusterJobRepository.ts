@@ -42,6 +42,15 @@ export class InMemoryClusterJobRepository implements ClusterJobRepository {
     return job ? this.copy(job) : null;
   }
 
+  async hasActive(): Promise<boolean> {
+    for (const job of this.jobs.values()) {
+      if (job.status === "PENDING" || job.status === "RUNNING") {
+        return true;
+      }
+    }
+    return false;
+  }
+
   async update(id: string, input: UpdateClusterJobInput): Promise<ClusterJob> {
     const existing = this.jobs.get(id);
     if (!existing) {

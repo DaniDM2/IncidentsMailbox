@@ -54,6 +54,14 @@ export class PrismaClusterJobRepository implements ClusterJobRepository {
     return row ? mapJob(row) : null;
   }
 
+  async hasActive(): Promise<boolean> {
+    const row = await prisma.clusterJob.findFirst({
+      where: { status: { in: ["PENDING", "RUNNING"] } },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async update(id: string, input: UpdateClusterJobInput): Promise<ClusterJob> {
     const row = await prisma.clusterJob.update({
       where: { id },

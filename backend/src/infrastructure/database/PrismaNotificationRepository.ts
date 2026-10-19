@@ -47,6 +47,14 @@ export class PrismaNotificationRepository implements NotificationRepository {
     return row ? mapNotification(row) : null;
   }
 
+  async findLatestByType(type: NotificationType): Promise<Notification | null> {
+    const row = await prisma.notification.findFirst({
+      where: { type },
+      orderBy: { createdAt: "desc" },
+    });
+    return row ? mapNotification(row) : null;
+  }
+
   async markRead(id: string, readAt: Date): Promise<Notification> {
     const row = await prisma.notification.update({
       where: { id },

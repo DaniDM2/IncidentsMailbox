@@ -104,6 +104,8 @@ export function createApp(deps: AppDependencies = {}) {
     clusterJobRepository,
     incidentRepository,
     incidentClusteringService,
+    userRepository,
+    notificationRepository,
     deps.clusterJobRunner,
   );
   const authService = new AuthService(

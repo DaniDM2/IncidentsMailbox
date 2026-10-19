@@ -3,7 +3,8 @@ import { apiBase } from "./apiBase";
 export type NotificationType =
   | "INCIDENT_ASSIGNED"
   | "INCIDENT_RESOLVED"
-  | "INCIDENT_CLOSED";
+  | "INCIDENT_CLOSED"
+  | "RECLUSTER_SUGGESTED";
 
 export type PublicNotification = {
   id: string;

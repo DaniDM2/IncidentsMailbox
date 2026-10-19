@@ -18,11 +18,15 @@ import { formatLlmFailureMessage } from "../llmErrors.js";
 import type { ClusterJobRepository } from "../repositories/ClusterJobRepository.js";
 import type { IncidentClusterRepository } from "../repositories/IncidentClusterRepository.js";
 import type { IncidentRepository } from "../repositories/IncidentRepository.js";
+import type { NotificationRepository } from "../repositories/NotificationRepository.js";
+import type { UserRepository } from "../repositories/UserRepository.js";
 import { hasElevatedPrivileges, type Role } from "../entities/User.js";
 import {
   IncidentClusteringService,
   MAX_RECLUSTER_INCIDENTS,
   MIN_CLUSTER_SIZE,
+  RECLUSTER_SUGGEST_COOLDOWN_MS,
+  RECLUSTER_SUGGEST_THRESHOLD,
   type ClusteringCandidate,
 } from "./IncidentClusteringService.js";
 
@@ -73,6 +77,8 @@ export class IncidentClusterService {
     private readonly jobs: ClusterJobRepository,
     private readonly incidents: IncidentRepository,
     private readonly clustering: IncidentClusteringService,
+    private readonly users: UserRepository,
+    private readonly notifications: NotificationRepository,
     private readonly runAsync: (work: () => Promise<void>) => void = (work) => {
       void work();
     },
@@ -208,6 +214,14 @@ export class IncidentClusterService {
     return toPublicIncidentCluster(updated);
   }
 
+  async onIncidentCreated(
+    incident: Incident,
+    actorUserId: string,
+  ): Promise<void> {
+    await this.tryAttachNewIncident(incident);
+    await this.maybeSuggestRecluster(incident.id, actorUserId);
+  }
+
   async tryAttachNewIncident(incident: Incident): Promise<void> {
     if (!isOpenIncident(incident) || !this.clustering.isAvailable()) {
       return;
@@ -248,6 +262,46 @@ export class IncidentClusterService {
         if (summary) {
           await this.clusters.update(clusterId, { summary });
         }
+      }
+    } catch {
+      // best-effort: never fail incident creation
+    }
+  }
+
+  async maybeSuggestRecluster(
+    triggerIncidentId: string,
+    actorUserId: string,
+  ): Promise<void> {
+    try {
+      const candidates = await this.listUngroupedCandidates();
+      if (candidates.length < RECLUSTER_SUGGEST_THRESHOLD) {
+        return;
+      }
+      if (await this.jobs.hasActive()) {
+        return;
+      }
+      const latest = await this.notifications.findLatestByType(
+        "RECLUSTER_SUGGESTED",
+      );
+      if (
+        latest &&
+        Date.now() - latest.createdAt.getTime() < RECLUSTER_SUGGEST_COOLDOWN_MS
+      ) {
+        return;
+      }
+
+      const recipients = await this.users.listByRoles(["ADMIN", "TECH_LEAD"]);
+      const message = `Hay ${candidates.length} incidencias sin agrupar. Considera lanzar el agrupado de clusters.`;
+      for (const recipient of recipients) {
+        if (recipient.id === actorUserId) {
+          continue;
+        }
+        await this.notifications.create({
+          userId: recipient.id,
+          type: "RECLUSTER_SUGGESTED",
+          incidentId: triggerIncidentId,
+          message,
+        });
       }
     } catch {
       // best-effort: never fail incident creation
@@ -344,9 +398,8 @@ export class IncidentClusterService {
   private async resolveCandidates(
     incidentIds: string[],
   ): Promise<ClusteringCandidate[]> {
-    const clustered = new Set(await this.clusters.listClusteredIncidentIds());
-
     if (incidentIds.length > 0) {
+      const clustered = new Set(await this.clusters.listClusteredIncidentIds());
       const loaded = await this.loadCandidates(
         incidentIds.slice(0, MAX_RECLUSTER_INCIDENTS),
       );
@@ -355,6 +408,11 @@ export class IncidentClusterService {
         .slice(0, MAX_RECLUSTER_INCIDENTS);
     }
 
+    return this.listUngroupedCandidates();
+  }
+
+  private async listUngroupedCandidates(): Promise<ClusteringCandidate[]> {
+    const clustered = new Set(await this.clusters.listClusteredIncidentIds());
     const open = await this.incidents.list({
       status: "OPEN",
       page: 1,

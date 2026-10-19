@@ -11,6 +11,7 @@ export interface NotificationRepository {
   create(input: CreateNotificationInput): Promise<Notification>;
   listByUser(userId: string): Promise<Notification[]>;
   findById(id: string): Promise<Notification | null>;
+  findLatestByType(type: NotificationType): Promise<Notification | null>;
   markRead(id: string, readAt: Date): Promise<Notification>;
   markAllRead(userId: string, readAt: Date): Promise<void>;
   deleteByIncidentAndUser(
