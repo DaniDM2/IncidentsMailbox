@@ -1,7 +1,7 @@
 # Notificar resolución y cierre de incidencia
 
 ## Goal
-Cuando una incidencia pasa a resuelta, todos los admins (salvo el actor) reciben una notificación in-app. Cuando se cierra, el ciudadano reporter recibe una notificación in-app.
+Cuando una incidencia pasa a resuelta, todos los `ADMIN` y `TECH_LEAD` (salvo el actor) reciben una notificación in-app. Cuando se cierra, el ciudadano reporter recibe una notificación in-app.
 
 ## Flow
 
@@ -17,8 +17,8 @@ sequenceDiagram
   IncidentController->>IncidentService: update(actor, id, data)
   IncidentService->>IncidentService: persist status
   alt status became RESOLVED
-    IncidentService->>UserRepository: listByRoles ADMIN
-    loop each admin except actor
+    IncidentService->>UserRepository: listByRoles ADMIN, TECH_LEAD
+    loop each admin/tech lead except actor
       IncidentService->>NotificationRepository: create INCIDENT_RESOLVED
     end
   end
@@ -38,6 +38,6 @@ sequenceDiagram
 
 ## Reglas
 - Solo en transición real de estado (`patch.status !== incident.status`).
-- `RESOLVED` → `INCIDENT_RESOLVED` a todos los `ADMIN` excepto el actor.
+- `RESOLVED` → `INCIDENT_RESOLVED` a todos los `ADMIN` y `TECH_LEAD` excepto el actor.
 - `CLOSED` → `INCIDENT_CLOSED` al `reporterId`.
 - No se notifica en transiciones a `OPEN` o `IN_PROGRESS`.
