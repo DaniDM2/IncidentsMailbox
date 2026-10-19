@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { IncidentClustersSection } from "../components/IncidentClustersSection";
 import { IncidentMap } from "../components/IncidentMap";
@@ -86,6 +86,10 @@ type HomePageProps = {
   user: AuthUser;
 };
 
+type HomeLocationState = {
+  autoRecluster?: boolean;
+};
+
 const roleLabels: Record<Role, string> = {
   CITIZEN: "Ciudadano",
   TECHNICIAN: "Técnico",
@@ -94,6 +98,9 @@ const roleLabels: Record<Role, string> = {
 };
 
 export function HomePage({ user }: HomePageProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [autoReclusterToken, setAutoReclusterToken] = useState(0);
   const [openIncidents, setOpenIncidents] = useState<PublicIncident[]>([]);
   const [incidentsLoading, setIncidentsLoading] = useState(false);
   const [incidentsError, setIncidentsError] = useState<string | null>(null);
@@ -152,6 +159,15 @@ export function HomePage({ user }: HomePageProps) {
       cancelled = true;
     };
   }, [isCitizen, isTechnician, user.id]);
+
+  useEffect(() => {
+    const state = location.state as HomeLocationState | null;
+    if (!state?.autoRecluster) {
+      return;
+    }
+    setAutoReclusterToken((token) => token + 1);
+    navigate({ pathname: "/", hash: "clusters" }, { replace: true, state: {} });
+  }, [location.state, navigate]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -377,7 +393,10 @@ export function HomePage({ user }: HomePageProps) {
 
       {isAdmin && (
         <div className="mb-10">
-          <IncidentClustersSection showReclusterAction={false} />
+          <IncidentClustersSection
+            showReclusterAction={false}
+            autoReclusterToken={autoReclusterToken}
+          />
         </div>
       )}
     </main>

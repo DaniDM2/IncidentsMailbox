@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -36,12 +36,13 @@ describe("formatReclusterFeedback", () => {
   });
 });
 
-describe("IncidentClustersSection autoStartRecluster", () => {
+describe("IncidentClustersSection autoReclusterToken", () => {
   beforeEach(() => {
     listClusters.mockReset();
     reclusterIncidents.mockReset();
     pollClusterJob.mockReset();
     listClusters.mockResolvedValue([]);
+    Element.prototype.scrollIntoView = vi.fn();
     reclusterIncidents.mockResolvedValue({
       id: "job-1",
       status: "PENDING",
@@ -66,26 +67,46 @@ describe("IncidentClustersSection autoStartRecluster", () => {
     });
   });
 
-  it("starts recluster when autoStartRecluster is true", async () => {
+  it("starts recluster and shows feedback when token becomes positive", async () => {
     render(
       <MemoryRouter>
-        <IncidentClustersSection autoStartRecluster />
+        <IncidentClustersSection autoReclusterToken={1} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText("Reagrupando con IA…"),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reclusterIncidents).toHaveBeenCalledTimes(1);
+    });
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        "Reagrupado completado: 1 grupo nuevo.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("auto-starts even when showReclusterAction is false", async () => {
+    render(
+      <MemoryRouter>
+        <IncidentClustersSection
+          autoReclusterToken={1}
+          showReclusterAction={false}
+        />
       </MemoryRouter>,
     );
 
     await waitFor(() => {
       expect(reclusterIncidents).toHaveBeenCalledTimes(1);
     });
-    expect(reclusterIncidents).toHaveBeenCalledWith(undefined);
   });
 
-  it("does not auto-start when showReclusterAction is false", async () => {
+  it("does not auto-start when token is zero", async () => {
     render(
       <MemoryRouter>
-        <IncidentClustersSection
-          autoStartRecluster
-          showReclusterAction={false}
-        />
+        <IncidentClustersSection autoReclusterToken={0} />
       </MemoryRouter>,
     );
 

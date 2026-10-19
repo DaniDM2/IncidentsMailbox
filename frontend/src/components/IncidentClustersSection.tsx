@@ -10,7 +10,7 @@ import {
 type IncidentClustersSectionProps = {
   selectedIncidentIds?: string[];
   showReclusterAction?: boolean;
-  autoStartRecluster?: boolean;
+  autoReclusterToken?: number;
 };
 
 function formatDateRange(
@@ -56,7 +56,7 @@ export function formatReclusterFeedback(
 export function IncidentClustersSection({
   selectedIncidentIds = [],
   showReclusterAction = true,
-  autoStartRecluster = false,
+  autoReclusterToken = 0,
 }: IncidentClustersSectionProps) {
   const [clusters, setClusters] = useState<PublicIncidentCluster[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +65,8 @@ export function IncidentClustersSection({
   const [feedbackTone, setFeedbackTone] = useState<"info" | "error">("info");
   const [reclustering, setReclustering] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const didAutoStart = useRef(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const lastAutoReclusterToken = useRef(0);
 
   const reload = useCallback(() => {
     setReloadKey((key) => key + 1);
@@ -101,7 +102,7 @@ export function IncidentClustersSection({
 
   const handleRecluster = useCallback(async () => {
     setReclustering(true);
-    setFeedback(null);
+    setFeedback("Reagrupando con IA…");
     setFeedbackTone("info");
     setError(null);
 
@@ -109,7 +110,6 @@ export function IncidentClustersSection({
       const job = await reclusterIncidents(
         selectedIncidentIds.length > 0 ? selectedIncidentIds : undefined,
       );
-      setFeedback("Reagrupando con IA…");
       const done = await pollClusterJob(job.id, {
         intervalMs: 800,
         maxAttempts: 90,
@@ -135,15 +135,24 @@ export function IncidentClustersSection({
   }, [reload, selectedIncidentIds]);
 
   useEffect(() => {
-    if (!autoStartRecluster || !showReclusterAction || didAutoStart.current) {
+    if (
+      !autoReclusterToken ||
+      autoReclusterToken === lastAutoReclusterToken.current
+    ) {
       return;
     }
-    didAutoStart.current = true;
+    lastAutoReclusterToken.current = autoReclusterToken;
+    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     void handleRecluster();
-  }, [autoStartRecluster, handleRecluster, showReclusterAction]);
+  }, [autoReclusterToken, handleRecluster]);
 
   return (
-    <section className="mt-8 flex flex-col gap-4" aria-labelledby="clusters-heading">
+    <section
+      ref={sectionRef}
+      id="clusters"
+      className="mt-8 flex flex-col gap-4 scroll-mt-6"
+      aria-labelledby="clusters-heading"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2

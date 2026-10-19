@@ -13,7 +13,7 @@ export function notificationPrimaryAction(
 ): NotificationAction {
   if (notification.type === "RECLUSTER_SUGGESTED") {
     return {
-      to: "/incidents",
+      to: "/#clusters",
       state: { autoRecluster: true },
       label: "Reagrupar con IA",
     };

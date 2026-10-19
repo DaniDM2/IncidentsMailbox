@@ -45,4 +45,4 @@ sequenceDiagram
 - No notificar si hay job `PENDING` o `RUNNING`.
 - Contar candidatas después del attach best-effort.
 - `incidentId` de la notificación = incidencia que disparó el chequeo.
-- CTA in-app: «Reagrupar con IA» → `/incidents` con `autoRecluster`, que lanza el job de agrupado.
+- CTA in-app: «Reagrupar con IA» → `/#clusters` (home) con `autoRecluster` (scroll a Resumen de grupos, feedback y mismo job que «Reagrupar con IA» en incidencias).

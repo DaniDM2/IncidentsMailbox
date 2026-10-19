@@ -266,7 +266,7 @@ describe("NotificationBell", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("navigates to incidents recluster for RECLUSTER_SUGGESTED", async () => {
+  it("navigates to home clusters for RECLUSTER_SUGGESTED", async () => {
     const user = userEvent.setup();
     listNotifications.mockResolvedValue([
       {
@@ -277,10 +277,10 @@ describe("NotificationBell", () => {
     ]);
 
     render(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/incidents"]}>
         <Routes>
-          <Route path="/" element={<NotificationBell />} />
-          <Route path="/incidents" element={<p>Listado incidencias</p>} />
+          <Route path="/incidents" element={<NotificationBell />} />
+          <Route path="/" element={<p>Página principal</p>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -288,11 +288,11 @@ describe("NotificationBell", () => {
     await user.click(
       await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
     );
-    await user.click(
-      await screen.findByRole("link", { name: "Reagrupar con IA" }),
-    );
+    const link = await screen.findByRole("link", { name: "Reagrupar con IA" });
+    expect(link).toHaveAttribute("href", "/#clusters");
+    await user.click(link);
 
-    expect(await screen.findByText("Listado incidencias")).toBeInTheDocument();
+    expect(await screen.findByText("Página principal")).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Notificaciones" }),
     ).not.toBeInTheDocument();

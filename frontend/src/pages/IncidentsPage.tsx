@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { IncidentClustersSection } from "../components/IncidentClustersSection";
 import { IncidentsTable } from "../components/IncidentsTable";
 import { Pagination } from "../components/Pagination";
@@ -32,17 +32,7 @@ type IncidentsPageProps = {
 
 const DEFAULT_PAGE_SIZE = 10;
 
-type IncidentsLocationState = {
-  autoRecluster?: boolean;
-};
-
 export function IncidentsPage({ user }: IncidentsPageProps) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [autoStartRecluster] = useState(
-    () =>
-      (location.state as IncidentsLocationState | null)?.autoRecluster === true,
-  );
   const [result, setResult] = useState<PaginatedIncidents | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,13 +64,6 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [search]);
-
-  useEffect(() => {
-    if (!autoStartRecluster) {
-      return;
-    }
-    navigate(location.pathname, { replace: true, state: {} });
-  }, [autoStartRecluster, location.pathname, navigate]);
 
   useEffect(() => {
     setPage(1);
@@ -405,10 +388,7 @@ export function IncidentsPage({ user }: IncidentsPageProps) {
       </section>
 
       {isAdmin && (
-        <IncidentClustersSection
-          selectedIncidentIds={[...selectedIds]}
-          autoStartRecluster={autoStartRecluster}
-        />
+        <IncidentClustersSection selectedIncidentIds={[...selectedIds]} />
       )}
     </main>
   );
