@@ -498,16 +498,18 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                 <dt className="font-semibold text-[var(--ink)]">Dirección</dt>
                 <dd className="text-[var(--muted)]">{incident.address}</dd>
               </div>
-              {incident.latitude !== null && incident.longitude !== null && (
-                <div>
-                  <dt className="font-semibold text-[var(--ink)]">
-                    Coordenadas
-                  </dt>
-                  <dd className="text-[var(--muted)]">
-                    {incident.latitude}, {incident.longitude}
-                  </dd>
-                </div>
-              )}
+              {canManage &&
+                incident.latitude !== null &&
+                incident.longitude !== null && (
+                  <div>
+                    <dt className="font-semibold text-[var(--ink)]">
+                      Coordenadas
+                    </dt>
+                    <dd className="text-[var(--muted)]">
+                      {incident.latitude}, {incident.longitude}
+                    </dd>
+                  </div>
+                )}
               <div>
                 <dt className="font-semibold text-[var(--ink)]">Categoría</dt>
                 <dd className="text-[var(--muted)]">

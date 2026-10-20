@@ -694,7 +694,7 @@ describe("IncidentDetailPage", () => {
     expect(screen.queryByLabelText("Añadir a un grupo")).not.toBeInTheDocument();
   });
 
-  it("shows the map when the incident has coordinates", async () => {
+  it("shows the map for citizens without raw coordinates", async () => {
     getIncident.mockResolvedValue({
       ...incident,
       latitude: 42.687,
@@ -704,7 +704,21 @@ describe("IncidentDetailPage", () => {
 
     expect(await screen.findByTestId("incident-map")).toBeInTheDocument();
     expect(screen.getByText("Ubicación")).toBeInTheDocument();
+    expect(screen.queryByText("Coordenadas")).not.toBeInTheDocument();
+    expect(screen.queryByText("42.687, -2.945")).not.toBeInTheDocument();
+  });
+
+  it("shows raw coordinates for staff when the incident has them", async () => {
+    getIncident.mockResolvedValue({
+      ...incident,
+      latitude: 42.687,
+      longitude: -2.945,
+    });
+    renderPage(technician);
+
+    expect(await screen.findByText("Coordenadas")).toBeInTheDocument();
     expect(screen.getByText("42.687, -2.945")).toBeInTheDocument();
+    expect(screen.getByTestId("incident-map")).toBeInTheDocument();
   });
 
   it("hides the map when the incident has no coordinates", async () => {
