@@ -96,6 +96,13 @@ Usuarios de ejemplo (tras `npx prisma db seed`):
 | Email | Password | Rol |
 |---|---|---|
 | `ciudadano@ciudadano.com` | `ciudadano123` | CITIZEN |
+| `maria.garcia@ciudadano.com` | `ciudadano123` | CITIZEN |
+| `juan.perez@ciudadano.com` | `ciudadano123` | CITIZEN |
+| `ana.martinez@ciudadano.com` | `ciudadano123` | CITIZEN |
+| `carlos.lopez@ciudadano.com` | `ciudadano123` | CITIZEN |
+| `lucia.fernandez@ciudadano.com` | `ciudadano123` | CITIZEN |
 | `tecnico@tecnico.com` | `tecnico123` | TECHNICIAN |
 | `jefe@jefe.com` | `jefe123` | TECH_LEAD |
 | `admin@admin.com` | `admin123` | ADMIN |
+
+El seed planta incidencias reales de Miranda de Ebro (direcciones hardcodeadas), varias sin clasificar y grupos listos para reagrupar con IA (sin crear clusters). Prueba manual sugerida: login `jefe@jefe.com` → clasificar sin categoría → «Reagrupar con IA».

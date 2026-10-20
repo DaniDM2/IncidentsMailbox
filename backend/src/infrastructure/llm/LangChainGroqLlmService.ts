@@ -30,9 +30,6 @@ export class LangChainGroqLlmService implements LlmService {
     messages: LlmMessage[],
     options?: LlmInvokeOptions,
   ): Promise<string> {
-    // Avoid Groq response_format json_object for structured flows: this model
-    // often returns json_validate_failed with empty failed_generation.
-    // Callers that still pass responseFormat keep the option for simple pings.
     const callOptions =
       options?.responseFormat === "json_object"
         ? { response_format: { type: "json_object" as const } }
