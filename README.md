@@ -1,52 +1,66 @@
 # Mailbox
 
-Buzón ciudadano incidencias — scaffold con arquitectura hexagonal.
+Buzón ciudadano de incidencias para Miranda de Ebro (marca Vivir Miranda). Ciudadanos reportan; técnicos y administración clasifican, agrupan y gestionan.
 
-## Stack
+## Requisitos
 
-- Backend: Node.js, Express, TypeScript, Prisma, PostgreSQL
-- Frontend: React, TypeScript, Vite, Tailwind CSS
-- Infra: Docker Compose
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (camino recomendado), **o**
+- Node.js 20+ y Docker solo para PostgreSQL (desarrollo local)
 
-## Estructura
-
-```text
-backend/src/
-  domain/          # entidades, puertos, casos de uso
-  application/     # controladores (driving)
-  infrastructure/  # Prisma, Express (driven)
-frontend/src/
-  pages/ components/ hooks/ services/
-```
-
-## Arranque con Docker
+## Arranque rápido (Docker)
 
 ```bash
 cp .env.example .env
+# Opcional: pon tu GROQ_API_KEY en .env para clasificar / reagrupar con IA
 docker compose up --build
 ```
 
-- Frontend: http://localhost:5173
-- Backend health: http://localhost:3000/api/health
+| Servicio | URL |
+|---|---|
+| App | http://localhost:5173 |
+| API health | http://localhost:3000/api/health |
 
-El seed se ejecuta automáticamente al arrancar el contenedor del backend. Si necesitas recargarlo manualmente (por ejemplo, tras borrar la base de datos o añadir nuevos datos al seeder):
+El seed corre al arrancar el backend. Tras cambiar código: `docker compose up --build` (reiniciar el contenedor no basta).
+
+### Logins demo
+
+| Email | Password | Rol |
+|---|---|---|
+| `ciudadano@ciudadano.com` | `ciudadano123` | CITIZEN |
+| `tecnico@tecnico.com` | `tecnico123` | TECHNICIAN |
+| `jefe@jefe.com` | `jefe123` | TECH_LEAD |
+| `admin@admin.com` | `admin123` | ADMIN |
+
+Hay más ciudadanos (`maria.garcia@…`, etc.) con la misma password `ciudadano123`.
+
+Prueba rápida con IA (hace falta `GROQ_API_KEY`): login como jefe/admin → clasificar incidencias sin categoría → «Reagrupar con IA».
+
+### Resetear la base de datos
+
+Vaciar todo y volver a sembrar (con el stack arriba):
+
+```bash
+docker compose exec backend npx prisma migrate reset --force
+```
+
+O borrar volúmenes y levantar de cero:
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+Solo reseedea sin vaciar datos ajenos al seed:
 
 ```bash
 docker compose exec backend npx prisma db seed
 ```
 
-Tras cambiar código, hace falta **reconstruir** las imágenes (`docker compose up --build`). Reiniciar los contenedores en Docker Desktop solo vuelve a arrancar las imágenes ya construidas y **no** incorpora cambios del código.
+`docker compose down -v` también borra adjuntos en el volumen `uploads_data`.
 
-Los adjuntos de incidencias se guardan en el volumen Docker `uploads_data` (montado en `UPLOAD_DIR=/app/uploads` del backend). Si ejecutas `docker compose down -v`, se borran junto con la base de datos.
+## Desarrollo local (sin contenedor de app)
 
-## Desarrollo local
-
-1. Levanta solo Postgres:
-
-```bash
-docker compose up db -d
-```
-
+1. Postgres: `docker compose up db -d`
 2. Backend:
 
 ```bash
@@ -67,42 +81,31 @@ npm install
 npm run dev
 ```
 
-Vite hace proxy de `/api` hacia `http://localhost:3000`.
+Vite hace proxy de `/api` → `http://localhost:3000`.
 
-## Health check
+## Stack y estructura
 
-`GET /api/health` responde `{ status, database }`. Si PostgreSQL no responde, el status HTTP es `503`.
+- **Backend:** Node.js, Express, TypeScript, Prisma, PostgreSQL (arquitectura hexagonal)
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS
+- **IA (opcional):** Groq vía LangChain (`GROQ_API_KEY` / `GROQ_MODEL` en `.env`)
 
-## Probar Groq (modelos disponibles)
+```text
+backend/src/
+  domain/          # entidades, puertos, casos de uso
+  application/     # controladores (driving)
+  infrastructure/  # Prisma, Express, Groq, Nominatim (driven)
+frontend/src/
+  pages/ components/ hooks/ services/
+```
 
-[`backend/src/infrastructure/llm/groq.http`](backend/src/infrastructure/llm/groq.http) lista los modelos activos de tu API key. No forma parte de la app: Cursor llama directo a Groq.
+## Opcional: IA (Groq)
 
-1. Extensión [REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client) (recomendada en `.vscode/extensions.json`).
-2. `GROQ_API_KEY` en `.env` (raíz del repo).
-3. Abre el archivo y pulsa **Send Request**.
+Sin API key la app funciona; clasificar/reagrupar con IA responde 503.
 
-La respuesta incluye ids como `qwen/qwen3.8-27b`. Ese valor debe coincidir con `GROQ_MODEL` (default de la app). Whisper, TTS y Prompt Guard no sirven para chat/clasificación.
+- Variable: `GROQ_API_KEY` (y opcionalmente `GROQ_MODEL`, default `qwen/qwen3.8-27b`)
+- Listar modelos de tu key: [`backend/src/infrastructure/llm/groq.http`](backend/src/infrastructure/llm/groq.http) (extensión REST Client)
+- Ping en la app: `GET /api/ai/ping` (usuario elevado + cookie)
 
-Ping real de LangChain en la app: `GET /api/ai/ping` (admin + cookie).
+## Health
 
-## Auth
-
-- `POST /api/auth/login` — `{ email, password }` → cookie `mailbox_token` + usuario
-- `POST /api/auth/logout` — borra la cookie
-- `GET /api/auth/me` — sesión actual (requiere cookie)
-
-Usuarios de ejemplo (tras `npx prisma db seed`):
-
-| Email | Password | Rol |
-|---|---|---|
-| `ciudadano@ciudadano.com` | `ciudadano123` | CITIZEN |
-| `maria.garcia@ciudadano.com` | `ciudadano123` | CITIZEN |
-| `juan.perez@ciudadano.com` | `ciudadano123` | CITIZEN |
-| `ana.martinez@ciudadano.com` | `ciudadano123` | CITIZEN |
-| `carlos.lopez@ciudadano.com` | `ciudadano123` | CITIZEN |
-| `lucia.fernandez@ciudadano.com` | `ciudadano123` | CITIZEN |
-| `tecnico@tecnico.com` | `tecnico123` | TECHNICIAN |
-| `jefe@jefe.com` | `jefe123` | TECH_LEAD |
-| `admin@admin.com` | `admin123` | ADMIN |
-
-El seed planta incidencias reales de Miranda de Ebro (direcciones hardcodeadas), varias sin clasificar y grupos listos para reagrupar con IA (sin crear clusters). Prueba manual sugerida: login `jefe@jefe.com` → clasificar sin categoría → «Reagrupar con IA».
+`GET /api/health` → `{ status, database }`. Si PostgreSQL falla: HTTP `503`.
