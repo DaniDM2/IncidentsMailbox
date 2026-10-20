@@ -203,14 +203,18 @@ export type ClassifyResult = {
   }>;
 };
 
+export type ClassifyIncidentsInput =
+  | { incidentIds: string[] }
+  | { allUnclassified: true };
+
 export async function classifyIncidents(
-  incidentIds: string[],
+  input: ClassifyIncidentsInput,
 ): Promise<ClassifyResult> {
   const response = await fetch(`${apiBase}/incidents/classify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
-    body: JSON.stringify({ incidentIds }),
+    body: JSON.stringify(input),
   });
   if (!response.ok) {
     throw new Error(await parseError(response));

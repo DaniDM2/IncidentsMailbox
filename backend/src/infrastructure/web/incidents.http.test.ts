@@ -793,6 +793,12 @@ describe("incidents HTTP", () => {
         .set("Cookie", adminCookie)
         .send({ incidentIds: [] });
       expect(emptyArray.status).toBe(400);
+
+      const both = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", adminCookie)
+        .send({ incidentIds: ["i1"], allUnclassified: true });
+      expect(both.status).toBe(400);
     });
 
     it("returns 503 when LLM is unavailable", async () => {
@@ -836,6 +842,59 @@ describe("incidents HTTP", () => {
       expect(res.body.classified).toBe(1);
       expect(res.body.failed).toBe(0);
       expect(res.body.results[0].categoryId).toBe("cat-1");
+    });
+
+    it("classifies all unclassified with allUnclassified", async () => {
+      const now = new Date();
+      categories.seed({
+        id: "cat-1",
+        slug: "lighting",
+        name: "Alumbrado público",
+        createdAt: now,
+        updatedAt: now,
+      });
+      llm.setAvailable(true);
+      llm.setResponse('{"categoryId":"cat-1","priority":"HIGH"}');
+      incidents.seed({
+        id: "unclassified-1",
+        title: "Farola",
+        description: "Rota",
+        address: "Plaza 1",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      incidents.seed({
+        id: "classified-1",
+        title: "Ya hecha",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        priority: "LOW",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: "cat-1",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const res = await request(app)
+        .post("/api/incidents/classify")
+        .set("Cookie", cookieFor("admin-1", "ADMIN"))
+        .send({ allUnclassified: true });
+
+      expect(res.status).toBe(200);
+      expect(res.body.classified).toBe(1);
+      expect(res.body.results).toHaveLength(1);
+      expect(res.body.results[0].id).toBe("unclassified-1");
     });
   });
 

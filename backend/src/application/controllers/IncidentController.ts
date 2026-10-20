@@ -112,15 +112,42 @@ export class IncidentController {
   }
 
   async classifyBulk(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const allUnclassified = req.body?.allUnclassified === true;
     const incidentIds = req.body?.incidentIds;
+    const hasIncidentIds = Array.isArray(incidentIds);
+
+    if (allUnclassified && hasIncidentIds) {
+      res.status(400).json({
+        error: "Provide either incidentIds or allUnclassified, not both",
+      });
+      return;
+    }
+
+    if (allUnclassified) {
+      try {
+        const result = await this.incidents.classifyBulk(actorFrom(req), {
+          allUnclassified: true,
+        });
+        res.status(200).json(result);
+      } catch (error) {
+        if (error instanceof ServiceUnavailableError) {
+          res.status(503).json({ error: error.message });
+          return;
+        }
+        this.handleError(error, res);
+      }
+      return;
+    }
+
     if (
-      !Array.isArray(incidentIds) ||
+      !hasIncidentIds ||
       incidentIds.length === 0 ||
       !incidentIds.every((id: unknown) => typeof id === "string")
     ) {
-      res
-        .status(400)
-        .json({ error: "incidentIds must be a non-empty array of strings" });
+      res.status(400).json({
+        error:
+          "incidentIds must be a non-empty array of strings, or set allUnclassified to true",
+      });
       return;
     }
 
@@ -132,10 +159,9 @@ export class IncidentController {
     }
 
     try {
-      const result = await this.incidents.classifyBulk(
-        actorFrom(req),
-        incidentIds as string[],
-      );
+      const result = await this.incidents.classifyBulk(actorFrom(req), {
+        incidentIds: incidentIds as string[],
+      });
       res.status(200).json(result);
     } catch (error) {
       if (error instanceof ServiceUnavailableError) {

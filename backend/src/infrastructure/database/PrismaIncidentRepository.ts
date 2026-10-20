@@ -78,7 +78,7 @@ function buildWhere(
 ) {
   const where: {
     reporterId?: string;
-    categoryId?: string;
+    categoryId?: string | null;
     assigneeId?: string | null;
     status?: IncidentStatus;
     priority?: IncidentPriority;
@@ -92,7 +92,9 @@ function buildWhere(
   if (reporterId) {
     where.reporterId = reporterId;
   }
-  if (options?.categoryId) {
+  if (options?.categoryId === "unclassified") {
+    where.categoryId = null;
+  } else if (options?.categoryId) {
     where.categoryId = options.categoryId;
   }
   if (options?.assigneeId === "unassigned") {

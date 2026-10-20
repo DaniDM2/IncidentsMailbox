@@ -2187,7 +2187,7 @@ describe("IncidentService", () => {
 
       const result = await service.classifyBulk(
         { userId: "admin-1", role: "ADMIN" },
-        ["i1", "i2"],
+        { incidentIds: ["i1", "i2"] },
       );
 
       expect(result.classified).toBe(2);
@@ -2208,7 +2208,7 @@ describe("IncidentService", () => {
 
       const result = await service.classifyBulk(
         { userId: "admin-1", role: "ADMIN" },
-        ["nonexistent"],
+        { incidentIds: ["nonexistent"] },
       );
 
       expect(result.skipped).toBe(1);
@@ -2237,7 +2237,7 @@ describe("IncidentService", () => {
 
       const result = await service.classifyBulk(
         { userId: "admin-1", role: "ADMIN" },
-        ["i1"],
+        { incidentIds: ["i1"] },
       );
 
       expect(result.failed).toBe(1);
@@ -2250,7 +2250,7 @@ describe("IncidentService", () => {
       await expect(
         service.classifyBulk(
           { userId: "citizen-1", role: "CITIZEN" },
-          ["i1"],
+          { incidentIds: ["i1"] },
         ),
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
@@ -2283,7 +2283,7 @@ describe("IncidentService", () => {
 
       const result = await service.classifyBulk(
         { userId: demoUsers.techLead.id, role: "TECH_LEAD" },
-        ["i1"],
+        { incidentIds: ["i1"] },
       );
 
       expect(result.classified + result.failed + result.skipped).toBe(1);
@@ -2296,9 +2296,144 @@ describe("IncidentService", () => {
       await expect(
         service.classifyBulk(
           { userId: "admin-1", role: "ADMIN" },
-          ["i1"],
+          { incidentIds: ["i1"] },
         ),
       ).rejects.toThrow("LLM is not configured");
+    });
+
+    it("classifies all unclassified incidents", async () => {
+      const { service, incidents, categories } = setup(
+        '{"categoryId":"cat-roads","priority":"HIGH"}',
+      );
+      const now = new Date();
+      categories.seed({
+        id: "cat-roads",
+        slug: "roads",
+        name: "Vías públicas",
+        createdAt: now,
+        updatedAt: now,
+      });
+      incidents.seed({
+        id: "i-unclassified",
+        title: "Bache",
+        description: "Un bache",
+        address: "Calle 1",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      incidents.seed({
+        id: "i-classified",
+        title: "Ya clasificada",
+        description: "Con categoría",
+        address: "Calle 2",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        priority: "LOW",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: "cat-roads",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const result = await service.classifyBulk(
+        { userId: "admin-1", role: "ADMIN" },
+        { allUnclassified: true },
+      );
+
+      expect(result.classified).toBe(1);
+      expect(result.results).toHaveLength(1);
+      expect(result.results[0]?.id).toBe("i-unclassified");
+      const stored = await incidents.findById("i-unclassified");
+      expect(stored?.categoryId).toBe("cat-roads");
+      const untouched = await incidents.findById("i-classified");
+      expect(untouched?.priority).toBe("LOW");
+    });
+
+    it("returns empty result when no unclassified incidents", async () => {
+      const { service, incidents, categories } = setup(
+        '{"categoryId":"cat-roads","priority":"HIGH"}',
+      );
+      const now = new Date();
+      categories.seed({
+        id: "cat-roads",
+        slug: "roads",
+        name: "Vías públicas",
+        createdAt: now,
+        updatedAt: now,
+      });
+      incidents.seed({
+        id: "i1",
+        title: "Ya clasificada",
+        description: "d",
+        address: "a",
+        latitude: null,
+        longitude: null,
+        status: "OPEN",
+        priority: "MEDIUM",
+        reporterId: "citizen-1",
+        assigneeId: null,
+        categoryId: "cat-roads",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const result = await service.classifyBulk(
+        { userId: "admin-1", role: "ADMIN" },
+        { allUnclassified: true },
+      );
+
+      expect(result.classified).toBe(0);
+      expect(result.failed).toBe(0);
+      expect(result.skipped).toBe(0);
+      expect(result.results).toHaveLength(0);
+    });
+
+    it("limits allUnclassified to 50 incidents", async () => {
+      const { service, incidents, categories } = setup(
+        '{"categoryId":"cat-roads","priority":"HIGH"}',
+      );
+      const now = new Date();
+      categories.seed({
+        id: "cat-roads",
+        slug: "roads",
+        name: "Vías públicas",
+        createdAt: now,
+        updatedAt: now,
+      });
+      for (let i = 0; i < 51; i++) {
+        incidents.seed({
+          id: `i-${i}`,
+          title: `Incidencia ${i}`,
+          description: "d",
+          address: "a",
+          latitude: null,
+          longitude: null,
+          status: "OPEN",
+          priority: "MEDIUM",
+          reporterId: "citizen-1",
+          assigneeId: null,
+          categoryId: null,
+          createdAt: new Date(now.getTime() + i),
+          updatedAt: now,
+        });
+      }
+
+      const result = await service.classifyBulk(
+        { userId: "admin-1", role: "ADMIN" },
+        { allUnclassified: true },
+      );
+
+      expect(result.results).toHaveLength(50);
+      expect(result.classified).toBe(50);
     });
   });
 });

@@ -1,12 +1,12 @@
 # Classify incidents (bulk)
 
 ## Goal
-An admin selects one or more incidents and classifies them via LLM into the appropriate category and priority.
+An admin or tech lead classifies incidents via LLM into category and priority: either a selected set of IDs, or all currently unclassified (`categoryId` null) when nothing is selected.
 
 ## Flow
 ```mermaid
 sequenceDiagram
-    participant UI as IncidentsPage
+    participant UI as StaffIncidentsSection
     participant API as POST /api/incidents/classify
     participant Ctrl as IncidentController.classifyBulk
     participant Svc as IncidentService.classifyBulk
@@ -14,12 +14,20 @@ sequenceDiagram
     participant LLM as LlmService
     participant Repo as IncidentRepository
 
-    UI->>API: { incidentIds: string[] }
-    API->>Ctrl: requireAuth + requireAdmin
-    Ctrl->>Svc: classifyBulk(actor, incidentIds)
+    alt selection present
+        UI->>API: { incidentIds: string[] }
+    else no selection
+        UI->>API: { allUnclassified: true }
+    end
+    API->>Ctrl: requireAuth + requireElevated
+    Ctrl->>Svc: classifyBulk(actor, input)
     Svc->>Cls: isAvailable()
     alt LLM unavailable
         Svc-->>Ctrl: ServiceUnavailableError
+    end
+    alt allUnclassified
+        Svc->>Repo: list categoryId=unclassified pageSize=50
+        Svc->>Svc: use listed ids
     end
     loop each incidentId
         Svc->>Repo: findById(id)
@@ -45,12 +53,14 @@ sequenceDiagram
 |-------|-----------|
 | Driving | `IncidentController.classifyBulk` |
 | Domain | `IncidentService.classifyBulk`, `IncidentClassificationService` |
-| Driven | `IncidentRepository`, `LlmService`, `IncidentCategoryRepository` |
+| Driven | `IncidentRepository` (`categoryId: "unclassified"` → null), `LlmService`, `IncidentCategoryRepository` |
 
 ## Errors
 | Case | Error |
 |------|-------|
-| Non-admin caller | `ForbiddenError` → 403 |
+| Non-elevated caller | `ForbiddenError` → 403 |
 | LLM not configured | `ServiceUnavailableError` → 503 |
-| Empty or invalid body | 400 |
+| Empty body, both modes, or invalid `incidentIds` | 400 |
+| More than 50 `incidentIds` | 400 |
+| `allUnclassified` with more than 50 pending | First 50 only; repeat to continue |
 | Incident not found | Skipped in results |

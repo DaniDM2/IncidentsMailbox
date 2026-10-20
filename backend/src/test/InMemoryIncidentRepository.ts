@@ -169,6 +169,9 @@ export class InMemoryIncidentRepository implements IncidentRepository {
     options?: ListIncidentsOptions,
   ): boolean {
     if (!options?.categoryId) return true;
+    if (options.categoryId === "unclassified") {
+      return incident.categoryId === null;
+    }
     return incident.categoryId === options.categoryId;
   }
 

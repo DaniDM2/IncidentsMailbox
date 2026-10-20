@@ -174,12 +174,15 @@ export function StaffIncidentsSection({ user }: StaffIncidentsSectionProps) {
   }, []);
 
   async function handleClassify() {
-    if (selectedIds.size === 0) return;
     setClassifying(true);
     setFeedback(null);
 
     try {
-      const classifyResult = await classifyIncidents([...selectedIds]);
+      const classifyResult = await classifyIncidents(
+        selectedIds.size > 0
+          ? { incidentIds: [...selectedIds] }
+          : { allUnclassified: true },
+      );
       const parts: string[] = [];
       if (classifyResult.classified > 0) {
         parts.push(`${classifyResult.classified} clasificadas`);
@@ -190,7 +193,7 @@ export function StaffIncidentsSection({ user }: StaffIncidentsSectionProps) {
       if (classifyResult.skipped > 0) {
         parts.push(`${classifyResult.skipped} no encontradas`);
       }
-      setFeedback(parts.join(", "));
+      setFeedback(parts.length > 0 ? parts.join(", ") : "Ninguna pendiente");
       setSelectedIds(new Set());
       setReloadKey((k) => k + 1);
     } catch (err) {
@@ -312,7 +315,7 @@ export function StaffIncidentsSection({ user }: StaffIncidentsSectionProps) {
         )}
       </div>
 
-      {isAdmin && selectedIds.size > 0 && (
+      {isAdmin && (
         <div className="mb-4 flex items-center gap-3">
           <button
             type="button"
@@ -322,16 +325,14 @@ export function StaffIncidentsSection({ user }: StaffIncidentsSectionProps) {
           >
             {classifying
               ? "Clasificando…"
-              : `Clasificar seleccionadas (${selectedIds.size})`}
+              : selectedIds.size > 0
+                ? `Clasificar seleccionadas (${selectedIds.size})`
+                : "Clasificar no clasificadas"}
           </button>
           {feedback && (
             <span className="text-sm text-[var(--muted)]">{feedback}</span>
           )}
         </div>
-      )}
-
-      {feedback && selectedIds.size === 0 && (
-        <p className="mb-4 text-sm text-[var(--muted)]">{feedback}</p>
       )}
 
       {error && (

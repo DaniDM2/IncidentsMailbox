@@ -8,11 +8,12 @@ import { demoUsers } from "../test/users";
 const listIncidents = vi.fn();
 const listAssignees = vi.fn();
 const listCategories = vi.fn();
+const classifyIncidents = vi.fn();
 
 vi.mock("../services/incidents", () => ({
   listIncidents: (...args: unknown[]) => listIncidents(...args),
   listAssignees: (...args: unknown[]) => listAssignees(...args),
-  classifyIncidents: vi.fn(),
+  classifyIncidents: (...args: unknown[]) => classifyIncidents(...args),
 }));
 
 vi.mock("../services/categories", () => ({
@@ -43,6 +44,7 @@ describe("StaffIncidentsSection", () => {
     listIncidents.mockReset();
     listAssignees.mockReset();
     listCategories.mockReset();
+    classifyIncidents.mockReset();
     listIncidents.mockResolvedValue(emptyPaginated());
     listAssignees.mockResolvedValue([
       {
@@ -53,6 +55,12 @@ describe("StaffIncidentsSection", () => {
       },
     ]);
     listCategories.mockResolvedValue([]);
+    classifyIncidents.mockResolvedValue({
+      classified: 0,
+      failed: 0,
+      skipped: 0,
+      results: [],
+    });
   });
 
   afterEach(() => {
@@ -369,6 +377,107 @@ describe("StaffIncidentsSection", () => {
       expect(listIncidents).toHaveBeenCalledWith(
         expect.objectContaining({ assigneeId: "tech-1", page: 1 }),
       );
+    });
+  });
+
+  it("shows classify-all button for admin when nothing is selected", async () => {
+    render(
+      <MemoryRouter>
+        <StaffIncidentsSection user={admin} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Clasificar no clasificadas" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides classify button for technicians", async () => {
+    render(
+      <MemoryRouter>
+        <StaffIncidentsSection user={technician} />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("No hay incidencias.");
+
+    expect(
+      screen.queryByRole("button", { name: "Clasificar no clasificadas" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("classifies all unclassified when admin clicks with no selection", async () => {
+    classifyIncidents.mockResolvedValue({
+      classified: 2,
+      failed: 0,
+      skipped: 0,
+      results: [],
+    });
+
+    render(
+      <MemoryRouter>
+        <StaffIncidentsSection user={admin} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Clasificar no clasificadas" }),
+    );
+
+    await waitFor(() => {
+      expect(classifyIncidents).toHaveBeenCalledWith({ allUnclassified: true });
+    });
+    expect(await screen.findByText("2 clasificadas")).toBeInTheDocument();
+  });
+
+  it("classifies selected incidents when selection is present", async () => {
+    listIncidents.mockResolvedValue(
+      paginatedWithItems([
+        {
+          id: "i1",
+          title: "Farola rota",
+          description: "No enciende",
+          address: "Plaza 1",
+          latitude: null,
+          longitude: null,
+          status: "OPEN",
+          categoryId: null,
+          categoryName: null,
+          reporterId: "citizen-1",
+          assigneeId: null,
+          assigneeName: null,
+          attachments: [],
+          createdAt: "2026-08-31T10:00:00.000Z",
+          updatedAt: "2026-08-31T10:00:00.000Z",
+        },
+      ]),
+    );
+    classifyIncidents.mockResolvedValue({
+      classified: 1,
+      failed: 0,
+      skipped: 0,
+      results: [],
+    });
+
+    render(
+      <MemoryRouter>
+        <StaffIncidentsSection user={admin} />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("table");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar Farola rota" }));
+
+    expect(
+      screen.getByRole("button", { name: "Clasificar seleccionadas (1)" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clasificar seleccionadas (1)" }),
+    );
+
+    await waitFor(() => {
+      expect(classifyIncidents).toHaveBeenCalledWith({ incidentIds: ["i1"] });
     });
   });
 });

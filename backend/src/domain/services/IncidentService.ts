@@ -268,7 +268,7 @@ export class IncidentService {
 
   async classifyBulk(
     actor: Actor,
-    incidentIds: string[],
+    input: { incidentIds: string[] } | { allUnclassified: true },
   ): Promise<{
     classified: number;
     failed: number;
@@ -287,6 +287,17 @@ export class IncidentService {
     if (!this.classification.isAvailable()) {
       throw new ServiceUnavailableError("LLM is not configured");
     }
+
+    const incidentIds =
+      "allUnclassified" in input
+        ? (
+            await this.incidents.list({
+              categoryId: "unclassified",
+              page: 1,
+              pageSize: 50,
+            })
+          ).items.map((item) => item.id)
+        : input.incidentIds;
 
     let classified = 0;
     let failed = 0;
