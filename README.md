@@ -1,6 +1,6 @@
 # Mailbox
 
-Buzón ciudadano de incidencias para Miranda de Ebro (marca Vivir Miranda). Ciudadanos reportan; técnicos y administración clasifican, agrupan y gestionan.
+Buzón ciudadano de incidencias para Miranda de Ebro. Ciudadanos reportan; técnicos y administración clasifican, agrupan y gestionan.
 
 ## Requisitos
 
