@@ -139,14 +139,14 @@ describe("IncidentCommentService", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it("rejects comment body longer than 2000 characters", async () => {
+  it("rejects comment body longer than 1000 characters", async () => {
     const { service } = setup();
 
     await expect(
       service.add(
         { userId: "tech-1", role: "TECHNICIAN" },
         "i1",
-        "x".repeat(2001),
+        "x".repeat(1001),
       ),
     ).rejects.toBeInstanceOf(ValidationError);
   });

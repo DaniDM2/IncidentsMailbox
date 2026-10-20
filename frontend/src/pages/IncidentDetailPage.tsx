@@ -778,7 +778,7 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
                       onChange={(e) => setReturnComment(e.target.value)}
                       required
                       rows={3}
-                      maxLength={2000}
+                      maxLength={1000}
                       placeholder="Indica por qué se devuelve la incidencia"
                       className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
                     />
