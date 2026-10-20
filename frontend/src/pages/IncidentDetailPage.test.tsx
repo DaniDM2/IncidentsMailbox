@@ -409,37 +409,22 @@ describe("IncidentDetailPage", () => {
     ).toHaveAttribute("href", "/");
   });
 
-  it("links back to home for technicians when opened from home", async () => {
-    renderPage(technician, {
-      pathname: "/incidents/i1",
-      state: { from: "home" },
-    });
-
-    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /volver al inicio/i }),
-    ).toHaveAttribute("href", "/");
-  });
-
-  it("links back to home for admins when opened from the home map", async () => {
-    renderPage(admin, {
-      pathname: "/incidents/i1",
-      state: { from: "home" },
-    });
-
-    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /volver al inicio/i }),
-    ).toHaveAttribute("href", "/");
-  });
-
-  it("links back to incidents list for technicians by default", async () => {
+  it("links back to home for technicians", async () => {
     renderPage(technician);
 
     expect(await screen.findByText("Farola rota")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /volver al listado/i }),
-    ).toHaveAttribute("href", "/incidents");
+      screen.getByRole("link", { name: /volver al inicio/i }),
+    ).toHaveAttribute("href", "/");
+  });
+
+  it("links back to home for admins", async () => {
+    renderPage(admin);
+
+    expect(await screen.findByText("Farola rota")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /volver al inicio/i }),
+    ).toHaveAttribute("href", "/");
   });
 
   it("hides upload form for technicians", async () => {

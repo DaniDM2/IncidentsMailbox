@@ -1,14 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { IncidentMap } from "./IncidentMap";
-
-function LocationStateProbe() {
-  const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "";
-  return <div data-testid="location-state">{from}</div>;
-}
 
 vi.mock("react-leaflet", () => {
   return {
@@ -71,7 +65,6 @@ describe("IncidentMap", () => {
               longitude: -2.945,
             },
           ]}
-          linkState={{ from: "home" }}
         />
       </MemoryRouter>,
     );
@@ -87,7 +80,7 @@ describe("IncidentMap", () => {
     );
   });
 
-  it("navigates to detail with home state so back returns to home", async () => {
+  it("navigates to incident detail from a marker", async () => {
     const user = userEvent.setup();
 
     render(
@@ -106,20 +99,20 @@ describe("IncidentMap", () => {
                     longitude: -2.945,
                   },
                 ]}
-                linkState={{ from: "home" }}
               />
             }
           />
-          <Route path="/incidents/:id" element={<LocationStateProbe />} />
+          <Route
+            path="/incidents/:id"
+            element={<div data-testid="incident-detail">Detalle</div>}
+          />
         </Routes>
       </MemoryRouter>,
     );
 
     await user.click(screen.getByRole("link", { name: "Farola rota" }));
 
-    expect(await screen.findByTestId("location-state")).toHaveTextContent(
-      "home",
-    );
+    expect(await screen.findByTestId("incident-detail")).toBeInTheDocument();
   });
 
   it("calls onPick when the map is clicked in pick mode", async () => {

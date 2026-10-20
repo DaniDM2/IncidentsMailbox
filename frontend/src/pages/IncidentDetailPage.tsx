@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { FormLabel } from "../components/FormLabel";
 import { useToast } from "../components/Toast";
 import {
@@ -48,10 +48,6 @@ type IncidentDetailPageProps = {
   user: AuthUser;
 };
 
-type IncidentDetailLocationState = {
-  from?: "home";
-};
-
 function clusterOptionLabel(cluster: PublicIncidentCluster): string {
   const base = cluster.summary?.trim() || "Grupo sin resumen";
   const short = base.length > 80 ? `${base.slice(0, 77)}…` : base;
@@ -60,7 +56,6 @@ function clusterOptionLabel(cluster: PublicIncidentCluster): string {
 
 export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
   const { id = "" } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
   const canManage = isStaff(user.role);
   const isAdmin = hasElevatedPrivileges(user.role);
@@ -377,13 +372,8 @@ export function IncidentDetailPage({ user }: IncidentDetailPageProps) {
     }
   }
 
-  const cameFromHome =
-    (location.state as IncidentDetailLocationState | null)?.from === "home";
-  const backPath = cameFromHome || user.role === "CITIZEN" ? "/" : "/incidents";
-  const backLabel =
-    cameFromHome || user.role === "CITIZEN"
-      ? "← Volver al inicio"
-      : "← Volver al listado";
+  const backPath = "/";
+  const backLabel = "← Volver al inicio";
 
   async function handleDelete() {
     if (!id || !incident) return;

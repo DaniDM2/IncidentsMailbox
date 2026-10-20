@@ -101,7 +101,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
   }, [isElevated, canPickReporter]);
 
   if (!canCreate) {
-    return <Navigate to={user.role === "CITIZEN" ? "/" : "/incidents"} replace />;
+    return <Navigate to="/" replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -166,7 +166,7 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
       }
 
       showSuccess("Incidencia creada correctamente");
-      navigate(user.role === "CITIZEN" ? "/" : "/incidents");
+      navigate("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear");
     } finally {
@@ -174,9 +174,8 @@ export function CreateIncidentPage({ user }: CreateIncidentPageProps) {
     }
   }
 
-  const backPath = user.role === "CITIZEN" ? "/" : "/incidents";
-  const backLabel =
-    user.role === "CITIZEN" ? "← Volver al inicio" : "← Volver al listado";
+  const backPath = "/";
+  const backLabel = "← Volver al inicio";
 
   function handlePhotosChange(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files;

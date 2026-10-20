@@ -5,9 +5,11 @@ import { IncidentMap } from "../components/IncidentMap";
 import { IncidentsTable } from "../components/IncidentsTable";
 import { IncidentPriorityBadge } from "../components/IncidentPriorityBadge";
 import { IncidentStatusBadge } from "../components/IncidentStatusBadge";
+import { StaffIncidentsSection } from "../components/StaffIncidentsSection";
 import { listCategories, type IncidentCategory } from "../services/categories";
 import {
   hasElevatedPrivileges,
+  isStaff,
   type AuthUser,
   type Role,
 } from "../services/auth";
@@ -115,6 +117,9 @@ export function HomePage({ user }: HomePageProps) {
   const isAdmin = hasElevatedPrivileges(user.role);
   const isCitizen = user.role === "CITIZEN";
   const isTechnician = user.role === "TECHNICIAN";
+  const showStaffIncidents = isStaff(user.role);
+  const canCreate =
+    user.role === "CITIZEN" || hasElevatedPrivileges(user.role);
   const showHomeIncidents = isCitizen || isTechnician;
   const homeIncidentsTitle = isCitizen
     ? "Incidencias abiertas"
@@ -168,6 +173,16 @@ export function HomePage({ user }: HomePageProps) {
     setAutoReclusterToken((token) => token + 1);
     navigate({ pathname: "/", hash: "clusters" }, { replace: true, state: {} });
   }, [location.state, navigate]);
+
+  useEffect(() => {
+    if (location.hash !== "#clusters") {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("clusters")?.scrollIntoView({ behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash, autoReclusterToken]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -231,16 +246,23 @@ export function HomePage({ user }: HomePageProps) {
     setSortDir("asc");
   }
 
-  const contentMaxWidth =
-    isCitizen || isAdmin ? "max-w-5xl" : "max-w-2xl";
-
   return (
-    <main
-      className={`mx-auto flex min-h-screen flex-col px-6 pb-16 ${contentMaxWidth}`}
-    >
-      <p className="mb-10 text-base text-[var(--muted)]">
-        Hola, {user.name}. Rol: {roleLabels[user.role]}.
+    <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 pb-16">
+      <p className="mb-4 text-base text-[var(--muted)]">
+        Hola, {user.name}.
+        {import.meta.env.DEV ? ` Rol: ${roleLabels[user.role]}.` : null}
       </p>
+
+      {canCreate && (
+        <div className="mb-10">
+          <Link
+            to="/incidents/new"
+            className="inline-block rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Reportar incidencia
+          </Link>
+        </div>
+      )}
 
       <section className="mb-10">
         <h2 className="mb-4 text-lg font-semibold text-[var(--ink)]">
@@ -325,11 +347,7 @@ export function HomePage({ user }: HomePageProps) {
             No hay incidencias con ubicación para mostrar en el mapa.
           </p>
         ) : (
-          <IncidentMap
-            mode="view"
-            markers={mapMarkers}
-            linkState={{ from: "home" }}
-          />
+          <IncidentMap mode="view" markers={mapMarkers} />
         )}
       </section>
 
@@ -355,7 +373,6 @@ export function HomePage({ user }: HomePageProps) {
               sortBy={sortBy}
               sortDir={sortDir}
               onSort={handleSort}
-              linkState={{ from: "home" }}
             />
           ) : (
             <ul className="flex flex-col gap-2">
@@ -366,7 +383,6 @@ export function HomePage({ user }: HomePageProps) {
                 >
                   <Link
                     to={`/incidents/${incident.id}`}
-                    state={{ from: "home" }}
                     className="-mx-2 block rounded-md px-2 py-1 transition hover:bg-[#f4f7fa]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -391,10 +407,11 @@ export function HomePage({ user }: HomePageProps) {
         </section>
       )}
 
+      {showStaffIncidents && <StaffIncidentsSection user={user} />}
+
       {isAdmin && (
         <div className="mb-10">
           <IncidentClustersSection
-            showReclusterAction={false}
             autoReclusterToken={autoReclusterToken}
           />
         </div>

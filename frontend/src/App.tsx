@@ -6,7 +6,6 @@ import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { CreateIncidentPage } from "./pages/CreateIncidentPage";
 import { HomePage } from "./pages/HomePage";
 import { IncidentDetailPage } from "./pages/IncidentDetailPage";
-import { IncidentsPage } from "./pages/IncidentsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { fetchMe, type AuthUser } from "./services/auth";
 
@@ -37,7 +36,10 @@ function AuthenticatedApp({
               path="/admin/users"
               element={<AdminUsersPage user={user} />}
             />
-            <Route path="/incidents" element={<IncidentsPage user={user} />} />
+            <Route
+              path="/incidents"
+              element={<Navigate to="/" replace />}
+            />
             <Route
               path="/incidents/new"
               element={<CreateIncidentPage user={user} />}

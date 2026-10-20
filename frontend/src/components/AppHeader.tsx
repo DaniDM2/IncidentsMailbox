@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import type { AuthUser } from "../services/auth";
-import {
-  canManageUsers,
-  isStaff,
-  logout,
-} from "../services/auth";
+import { canManageUsers, logout } from "../services/auth";
 import { NotificationBell } from "./NotificationBell";
 
 type AppHeaderProps = {
@@ -30,8 +26,6 @@ function navClassName({ isActive }: { isActive: boolean }): string {
 
 export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
   const [loggingOut, setLoggingOut] = useState(false);
-  const isCitizen = user.role === "CITIZEN";
-  const canManageIncidents = isStaff(user.role);
   const showUserManagement = canManageUsers(user.role);
 
   async function handleLogout() {
@@ -57,37 +51,8 @@ export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
             aria-label="Funcionalidades"
             className="flex flex-wrap items-center gap-1"
           >
-            {isCitizen && (
-              <NavLink
-                to="/incidents/new"
-                title="Crea un nuevo reporte ciudadano."
-                className={navClassName}
-              >
-                Reportar incidencia
-                <span role="tooltip" className={tooltipClassName}>
-                  Crea un nuevo reporte ciudadano.
-                </span>
-              </NavLink>
-            )}
-            {canManageIncidents && (
-              <NavLink
-                to="/incidents"
-                end
-                title="Gestiona el listado completo de incidencias."
-                className={navClassName}
-              >
-                Incidencias
-                <span role="tooltip" className={tooltipClassName}>
-                  Gestiona el listado completo de incidencias.
-                </span>
-              </NavLink>
-            )}
             {showUserManagement && (
-              <NavLink
-                to="/admin/users"
-                title="Crear, editar y eliminar cuentas de acceso."
-                className={navClassName}
-              >
+              <NavLink to="/admin/users" className={navClassName}>
                 Gestionar usuarios
                 <span role="tooltip" className={tooltipClassName}>
                   Crear, editar y eliminar cuentas de acceso.

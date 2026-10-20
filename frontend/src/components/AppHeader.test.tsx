@@ -30,7 +30,7 @@ describe("AppHeader", () => {
     listNotifications.mockResolvedValue([]);
   });
 
-  it("shows manage users link for admin", () => {
+  it("shows manage users link for admin without native title tooltip", () => {
     render(
       <MemoryRouter>
         <AppHeader user={demoUsers.admin} onLoggedOut={onLoggedOut} />
@@ -38,48 +38,47 @@ describe("AppHeader", () => {
     );
 
     const nav = screen.getByRole("navigation", { name: /funcionalidades/i });
-    expect(
-      within(nav).getByRole("link", { name: /gestionar usuarios/i }),
-    ).toHaveAttribute("href", "/admin/users");
-    expect(
-      within(nav).getByRole("link", { name: /incidencias/i }),
-    ).toHaveAttribute("href", "/incidents");
+    const manageUsers = within(nav).getByRole("link", {
+      name: /gestionar usuarios/i,
+    });
+    expect(manageUsers).toHaveAttribute("href", "/admin/users");
+    expect(manageUsers).not.toHaveAttribute("title");
     expect(
       screen.getByRole("link", { name: /buzon incidencias mde/i }),
     ).toHaveAttribute("href", "/");
+    expect(
+      screen.queryByRole("link", { name: /^incidencias$/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /reportar incidencia/i }),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows incidents but hides manage users for tech lead", () => {
+  it("hides manage users and incidents for tech lead", () => {
     render(
       <MemoryRouter>
         <AppHeader user={demoUsers.techLead} onLoggedOut={onLoggedOut} />
       </MemoryRouter>,
     );
 
-    const nav = screen.getByRole("navigation", { name: /funcionalidades/i });
-    expect(
-      within(nav).getByRole("link", { name: /incidencias/i }),
-    ).toHaveAttribute("href", "/incidents");
     expect(
       screen.queryByRole("link", { name: /gestionar usuarios/i }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /^incidencias$/i }),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows report link for citizen and hides staff links", () => {
+  it("hides report and staff links for citizen", () => {
     render(
       <MemoryRouter>
         <AppHeader user={demoUsers.citizen} onLoggedOut={onLoggedOut} />
       </MemoryRouter>,
     );
 
-    const reportLink = screen.getByRole("link", {
-      name: /reportar incidencia/i,
-    });
-    expect(reportLink).toHaveAttribute("href", "/incidents/new");
-    expect(reportLink).toHaveAttribute(
-      "title",
-      "Crea un nuevo reporte ciudadano.",
-    );
+    expect(
+      screen.queryByRole("link", { name: /reportar incidencia/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: /gestionar usuarios/i }),
     ).not.toBeInTheDocument();

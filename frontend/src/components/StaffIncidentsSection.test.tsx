@@ -1,13 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { IncidentsPage } from "./IncidentsPage";
+import { StaffIncidentsSection } from "./StaffIncidentsSection";
 import type { PaginatedIncidents } from "../services/incidents";
 import { demoUsers } from "../test/users";
 
 const listIncidents = vi.fn();
 const listAssignees = vi.fn();
-const listClusters = vi.fn();
 const listCategories = vi.fn();
 
 vi.mock("../services/incidents", () => ({
@@ -18,15 +17,6 @@ vi.mock("../services/incidents", () => ({
 
 vi.mock("../services/categories", () => ({
   listCategories: (...args: unknown[]) => listCategories(...args),
-}));
-
-vi.mock("../services/clusters", () => ({
-  listClusters: (...args: unknown[]) => listClusters(...args),
-  reclusterIncidents: vi.fn(),
-  pollClusterJob: vi.fn(),
-  addClusterMember: vi.fn(),
-  removeClusterMember: vi.fn(),
-  getClusterJob: vi.fn(),
 }));
 
 const { citizen, technician, admin } = demoUsers;
@@ -48,11 +38,10 @@ function paginatedWithItems(
   };
 }
 
-describe("IncidentsPage", () => {
+describe("StaffIncidentsSection", () => {
   beforeEach(() => {
     listIncidents.mockReset();
     listAssignees.mockReset();
-    listClusters.mockReset();
     listCategories.mockReset();
     listIncidents.mockResolvedValue(emptyPaginated());
     listAssignees.mockResolvedValue([
@@ -63,64 +52,11 @@ describe("IncidentsPage", () => {
         role: "TECHNICIAN",
       },
     ]);
-    listClusters.mockResolvedValue([]);
     listCategories.mockResolvedValue([]);
   });
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  it("shows create button for citizens", async () => {
-    render(
-      <MemoryRouter>
-        <IncidentsPage user={citizen} />
-      </MemoryRouter>,
-    );
-
-    expect(
-      await screen.findByRole("link", { name: "Nueva incidencia" }),
-    ).toBeInTheDocument();
-  });
-
-  it("hides create button for technicians", async () => {
-    render(
-      <MemoryRouter>
-        <IncidentsPage user={technician} />
-      </MemoryRouter>,
-    );
-
-    expect(await screen.findByText("No hay incidencias.")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "Nueva incidencia" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("shows cluster summary section only for admin", async () => {
-    render(
-      <MemoryRouter>
-        <IncidentsPage user={admin} />
-      </MemoryRouter>,
-    );
-
-    expect(
-      await screen.findByRole("heading", { name: "Resumen de grupos" }),
-    ).toBeInTheDocument();
-    expect(listClusters).toHaveBeenCalled();
-  });
-
-  it("hides cluster summary section for citizens", async () => {
-    render(
-      <MemoryRouter>
-        <IncidentsPage user={citizen} />
-      </MemoryRouter>,
-    );
-
-    expect(await screen.findByText("No hay incidencias.")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Resumen de grupos" }),
-    ).not.toBeInTheDocument();
-    expect(listClusters).not.toHaveBeenCalled();
   });
 
   it("renders incidents in a table", async () => {
@@ -148,7 +84,7 @@ describe("IncidentsPage", () => {
 
     render(
       <MemoryRouter>
-        <IncidentsPage user={technician} />
+        <StaffIncidentsSection user={technician} />
       </MemoryRouter>,
     );
 
@@ -161,7 +97,7 @@ describe("IncidentsPage", () => {
   it("searches incidents with debounce", async () => {
     render(
       <MemoryRouter>
-        <IncidentsPage user={technician} />
+        <StaffIncidentsSection user={technician} />
       </MemoryRouter>,
     );
 
@@ -207,7 +143,7 @@ describe("IncidentsPage", () => {
 
     render(
       <MemoryRouter>
-        <IncidentsPage user={technician} />
+        <StaffIncidentsSection user={technician} />
       </MemoryRouter>,
     );
 
@@ -248,7 +184,7 @@ describe("IncidentsPage", () => {
 
     render(
       <MemoryRouter>
-        <IncidentsPage user={technician} />
+        <StaffIncidentsSection user={technician} />
       </MemoryRouter>,
     );
 
@@ -272,7 +208,7 @@ describe("IncidentsPage", () => {
 
     render(
       <MemoryRouter>
-        <IncidentsPage user={technician} />
+        <StaffIncidentsSection user={technician} />
       </MemoryRouter>,
     );
 
@@ -304,7 +240,7 @@ describe("IncidentsPage", () => {
   it("hides priority filter for citizens", async () => {
     render(
       <MemoryRouter>
-        <IncidentsPage user={citizen} />
+        <StaffIncidentsSection user={citizen} />
       </MemoryRouter>,
     );
 
@@ -344,7 +280,7 @@ describe("IncidentsPage", () => {
 
     render(
       <MemoryRouter>
-        <IncidentsPage user={technician} />
+        <StaffIncidentsSection user={technician} />
       </MemoryRouter>,
     );
 
@@ -384,7 +320,7 @@ describe("IncidentsPage", () => {
 
     render(
       <MemoryRouter>
-        <IncidentsPage user={admin} />
+        <StaffIncidentsSection user={admin} />
       </MemoryRouter>,
     );
 
@@ -401,7 +337,7 @@ describe("IncidentsPage", () => {
   it("hides assignee column and filter for technicians", async () => {
     render(
       <MemoryRouter>
-        <IncidentsPage user={technician} />
+        <StaffIncidentsSection user={technician} />
       </MemoryRouter>,
     );
 
@@ -419,7 +355,7 @@ describe("IncidentsPage", () => {
   it("filters incidents by assignee for admin", async () => {
     render(
       <MemoryRouter>
-        <IncidentsPage user={admin} />
+        <StaffIncidentsSection user={admin} />
       </MemoryRouter>,
     );
 

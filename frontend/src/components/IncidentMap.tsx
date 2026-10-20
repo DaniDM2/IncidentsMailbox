@@ -40,7 +40,6 @@ export type IncidentMapMarker = {
 type IncidentMapViewProps = {
   mode: "view";
   markers: IncidentMapMarker[];
-  linkState?: { from?: "home" };
   className?: string;
 };
 
@@ -113,9 +112,7 @@ export function IncidentMap(props: IncidentMapProps) {
               position={[marker.latitude, marker.longitude]}
             >
               <Popup>
-                <Link to={`/incidents/${marker.id}`} state={props.linkState}>
-                  {marker.title}
-                </Link>
+                <Link to={`/incidents/${marker.id}`}>{marker.title}</Link>
               </Popup>
             </Marker>
           ))}
