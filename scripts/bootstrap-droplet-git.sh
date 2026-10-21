@@ -3,7 +3,7 @@
 # Preserves /opt/mailbox/.env and replaces the zip upload with a git clone.
 set -euo pipefail
 
-REPO_SSH="${REPO_SSH:-git@github.com:DaniDM2/CityMail.git}"
+REPO_SSH="${REPO_SSH:-git@github.com:DaniDM2/IncidentsMailbox.git}"
 APP_DIR="${APP_DIR:-/opt/mailbox}"
 BRANCH="${DEPLOY_BRANCH:-main}"
 

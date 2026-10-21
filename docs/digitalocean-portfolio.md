@@ -110,24 +110,41 @@ ssh-add C:\Users\danie\.ssh\portfolioDaniDM2
 ```bash
 cd /opt/mailbox
 
-# Estado de los contenedores
+# Estado / logs
 docker compose ps
-
-# Logs
 docker compose logs -f backend
 docker compose logs --tail 100 frontend
 
-# Reiniciar tras cambiar .env
+# Reiniciar (mismos contenedores)
+docker compose restart
+
+# Recargar tras cambiar .env
 docker compose up -d
 
-# Rebuild tras subir código nuevo
+# Rebuild tras código nuevo
 docker compose up -d --build
+
+# Traer main + rebuild (si /opt/mailbox es un clone git)
+bash scripts/deploy-droplet.sh
+
+# Reset DB + seed (borra datos de demo)
+docker compose exec backend npx prisma migrate reset --force
 
 # Health
 curl -s http://127.0.0.1/api/health
 ```
 
 Health público: http://142.93.141.154/api/health
+
+### Reseed automático (cron)
+
+En el Droplet hay un cron diario a las **04:00 UTC** que hace reset + seed:
+
+```cron
+0 4 * * * cd /opt/mailbox && /usr/bin/docker compose exec -T backend npx prisma migrate reset --force >> /var/log/mailbox-reseed.log 2>&1
+```
+
+Ver: `crontab -l` · Log: `/var/log/mailbox-reseed.log`
 
 ---
 
@@ -152,7 +169,7 @@ Hay tres piezas (ya preparadas en código + servidor):
 
 #### Paso 1 — Deploy key en GitHub (obligatorio una vez)
 
-1. GitHub → repo **CityMail** → **Settings** → **Deploy keys** → **Add deploy key**.  
+1. GitHub → repo **IncidentsMailbox** → **Settings** → **Deploy keys** → **Add deploy key**.  
 2. Title: `mailbox-droplet-ro`.  
 3. Key (pública del servidor):
 
@@ -170,7 +187,7 @@ Tras el paso 1, en el Droplet:
 ```bash
 # Sube el script si aún no está en el servidor (o pégalo desde el repo tras el primer pull manual).
 # Si /opt/mailbox aún es el zip sin .git:
-curl -fsSL -o /tmp/bootstrap-droplet-git.sh https://raw.githubusercontent.com/DaniDM2/CityMail/main/scripts/bootstrap-droplet-git.sh
+curl -fsSL -o /tmp/bootstrap-droplet-git.sh https://raw.githubusercontent.com/DaniDM2/IncidentsMailbox/main/scripts/bootstrap-droplet-git.sh
 # Si raw falla (repo privado), cópialo por scp desde tu PC:
 #   scp -i ~/.ssh/portfolioDaniDM2 scripts/bootstrap-droplet-git.sh root@142.93.141.154:/tmp/
 chmod +x /tmp/bootstrap-droplet-git.sh

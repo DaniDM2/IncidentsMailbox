@@ -1,4 +1,4 @@
-# Mailbox
+# IncidentsMailbox MdE
 
 Buzón ciudadano de incidencias para Miranda de Ebro. Ciudadanos reportan; técnicos y administración clasifican, agrupan y gestionan.
 
