@@ -1,0 +1,5 @@
+# Shell scripts must use LF so they run on Linux (Droplet / CI).
+*.sh text eol=lf
+
+# Keep workflow YAML consistent on all platforms.
+.github/workflows/*.yml text eol=lf
