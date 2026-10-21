@@ -1,0 +1,39 @@
+name: Deploy demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to DigitalOcean
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.DROPLET_HOST }}
+          username: ${{ secrets.DROPLET_USER }}
+          key: ${{ secrets.DROPLET_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            cd /opt/mailbox
+            if [ ! -d .git ]; then
+              echo "Repo not cloned yet. Add the GitHub deploy key and run bootstrap once (see docs/digitalocean-portfolio.md)."
+              exit 1
+            fi
+            git fetch origin main
+            git checkout main
+            git reset --hard origin/main
+            chmod +x scripts/deploy-droplet.sh 2>/dev/null || true
+            docker compose up -d --build
+            sleep 8
+            curl -fsS http://127.0.0.1/api/health
+            echo
+            echo Deploy OK
