@@ -6,11 +6,43 @@ type LoginPageProps = {
   onLoggedIn: (user: AuthUser) => void;
 };
 
+type DemoUser = {
+  roleLabel: string;
+  email: string;
+  password: string;
+};
+
+const DEMO_USERS: DemoUser[] = [
+  {
+    roleLabel: "Ciudadano",
+    email: "ciudadano@ciudadano.com",
+    password: "ciudadano123",
+  },
+  {
+    roleLabel: "Técnico",
+    email: "tecnico@tecnico.com",
+    password: "tecnico123",
+  },
+  {
+    roleLabel: "Jefe técnico",
+    email: "jefe@jefe.com",
+    password: "jefe123",
+  },
+  {
+    roleLabel: "Administrador",
+    email: "admin@admin.com",
+    password: "admin123",
+  },
+];
+
 export function LoginPage({ onLoggedIn }: LoginPageProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const showDemoCredentials =
+    import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === "true";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,6 +59,12 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
     }
   }
 
+  function fillDemoUser(user: DemoUser) {
+    setEmail(user.email);
+    setPassword(user.password);
+    setError(null);
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
@@ -36,7 +74,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
         Iniciar sesión
       </h1>
       <p className="mb-10 text-base text-[var(--muted)]">
-        Accede como ciudadano, técnico o administrador.
+        Accede como ciudadano, técnico, jefe técnico o administrador.
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -80,6 +118,41 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
           {submitting ? "Entrando…" : "Entrar"}
         </button>
       </form>
+
+      {showDemoCredentials && (
+        <div className="mt-8 border-t border-[var(--border)] pt-6">
+          <button
+            type="button"
+            aria-expanded={demoOpen}
+            onClick={() => setDemoOpen((open) => !open)}
+            className="text-sm font-semibold text-[var(--accent-secondary)] hover:underline"
+          >
+            Usuarios de prueba
+          </button>
+
+          {demoOpen && (
+            <ul className="mt-4 flex flex-col gap-2">
+              {DEMO_USERS.map((demoUser) => (
+                <li key={demoUser.email}>
+                  <button
+                    type="button"
+                    onClick={() => fillDemoUser(demoUser)}
+                    className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-3 text-left transition hover:border-[var(--accent)]"
+                    aria-label={`Usar ${demoUser.roleLabel}`}
+                  >
+                    <span className="block text-sm font-semibold text-[var(--ink)]">
+                      {demoUser.roleLabel}
+                    </span>
+                    <span className="mt-1 block text-sm text-[var(--muted)]">
+                      {demoUser.email} · {demoUser.password}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </main>
   );
 }

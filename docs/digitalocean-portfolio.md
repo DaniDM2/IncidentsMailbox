@@ -44,11 +44,13 @@ En otros proveedores el Droplet se llama VPS, EC2, Cloud Server, etc. El concept
 - Contenedores: `db` (Postgres), `backend`, `frontend` (nginx); puertos solo en **127.0.0.1** (Compose)
 - `cloudflared` (Tunnel) → `http://localhost:80`; DNS vía Cloudflare
 - Firewall UFW: solo **22** (SSH); sin 80/443 públicos
-- `.env` de demo en `/opt/mailbox/.env` (secretos distintos a tu PC; no está en Git; `FRONTEND_PORT=80`, `COOKIE_SECURE=true`)
+- `.env` de demo en `/opt/mailbox/.env` (secretos distintos a tu PC; no está en Git; `FRONTEND_PORT=80`, `COOKIE_SECURE=true`, `VITE_SHOW_DEMO_CREDENTIALS=true`)
 
 ### Logins demo (seed)
 
 Ver [README.md](../README.md). Ejemplos: `admin@admin.com` / `admin123`, `jefe@jefe.com` / `jefe123`, `ciudadano@ciudadano.com` / `ciudadano123`.
+
+En el Droplet, con `VITE_SHOW_DEMO_CREDENTIALS=true` en `.env`, el login muestra un panel colapsable **Usuarios de prueba** (hay que **rebuild** del frontend tras añadir o cambiar la var: `docker compose up -d --build frontend`).
 
 Sin `GROQ_API_KEY` en el servidor la app funciona; clasificar/reagrupar con IA no.
 
