@@ -64,7 +64,7 @@ La consola de DigitalOcean administra el **servidor**, no el código de Mailbox.
 | **Insights** | CPU, RAM, disco, red (si va lento o se queda sin memoria) |
 | **Networking** | IPs, firewalls de DO, VPC |
 | **Volumes** | Discos extra (ahora no hace falta) |
-| **Backups & Snapshots** | Copias del disco entero (opcional; tiene coste) |
+| **Backups & Snapshots** | Snapshot manual = respaldo de la demo (recomendado); Backups auto = otro producto más caro |
 | **Activity** | Historial de acciones del Droplet |
 | **Settings** | Nombre, tags; **Destroy** borra la máquina |
 
@@ -146,6 +146,66 @@ En el Droplet hay un cron diario a las **04:00 UTC** que hace reset + seed:
 ```
 
 Ver: `crontab -l` · Log: `/var/log/mailbox-reseed.log`
+
+Con reseed diario **no hace falta** `pg_dump`: el estado bueno de la DB está en migraciones + seed del repo.
+
+### Snapshot del Droplet (respaldo recomendado)
+
+Guarda el disco entero: OS, Docker, `/opt/mailbox` (incl. `.env`), `cloudflared`, UFW, cron, etc. Sirve si rompes la máquina o la apagas meses con **Destroy**.
+
+#### Crear snapshot
+
+1. Panel DO → Droplet → **Backups & Snapshots** → **Take snapshot** (o *Take live snapshot*).
+2. Nombre p. ej. `ubuntu-s-1vcpu-1gb-ams3-1792680456410`.
+3. Espera a que termine (el Droplet puede ir un poco más lento mientras).
+4. Repite tras cambios gordos (Tunnel, `.env`, resize) o ~1 vez al mes.
+
+**Snapshots** = cobro por GB/mes del snapshot guardado.  
+**Backups** automáticos de DO = otro producto (más caro, programado); para esta demo un snapshot manual basta.
+
+#### Ahorrar: Destroy del Droplet (no del VPC)
+
+El **VPC** casi no cuesta; no hace falta destruirlo. Para dejar de pagar el servidor:
+
+1. Asegúrate de tener un **snapshot reciente** y que ha terminado (estado usable).
+2. Droplet → **Destroy** (borra la máquina y su IP pública).
+3. **No** borres el snapshot (si lo borras, no hay recuperación fácil).
+4. Deja el project `portfolio` y el VPC `default-ams3`.
+
+Tras Destroy pagas solo el almacenamiento del snapshot (y el dominio/Cloudflare por tu cuenta). La demo online no estará disponible hasta que recrees el Droplet.
+
+**Power off** ahorra menos que Destroy y a veces sigue cobrando disco/IP; para “meses sin demo” usa Destroy + snapshot.
+
+#### Recuperar desde snapshot
+
+1. DO → **Images** → **Snapshots** (o desde el project) → snapshot `mailbox-demo-…`.
+2. **More** → **Create Droplet**.
+3. Misma región si puedes (**AMS3**), plan similar, VPC `default-ams3`, tu **SSH key**.
+4. Create y espera a que arranque.
+
+En la máquina nueva:
+
+```bash
+ssh -i C:\Users\danie\.ssh\portfolioDaniDM2 root@<NUEVA_IP>
+
+cd /opt/mailbox
+docker compose ps
+systemctl status cloudflared
+curl -s http://127.0.0.1/api/health
+ufw status   # solo OpenSSH
+```
+
+Con **Cloudflare Tunnel** la URL `https://incidentsmailbox.danidm2.dev` no depende de la IP antigua: `cloudflared` debería reconectar solo (token/servicio van en el disco del snapshot).
+
+Checklist post-recuperación:
+
+| Qué | Acción |
+|---|---|
+| SSH / GitHub Actions | Actualiza `DROPLET_HOST` / comandos con la **IP nueva** |
+| DNS A a la IP vieja | No debería usarse para la demo (CNAME → tunnel). Si queda algún A a la IP antigua, quítalo |
+| Tunnel caído | Zero Trust → Tunnels → estado; si hace falta, reinstala con token nuevo |
+| Access | Sin cambios (protege el hostname, no la IP) |
+| App | Abre la URL → Access → login seed |
 
 ---
 
@@ -272,9 +332,11 @@ Mientras tanto, en CV/LinkedIn: URL + “pido acceso” o solo capturas/vídeo s
 ## 10. Costes y apagar para ahorrar
 
 - Droplet encendido ≈ **6 $/mes** (plan actual).  
-- **Power off** desde Actions: deja de calcular casi todo el compute, pero a veces siguen cargos de disco/IP según política de DO; **Destroy** elimina la máquina y hay que redeployar.  
-- Backups automáticos = coste extra.  
-- Managed Database de DO = no lo uses para esta demo (Postgres ya va en Docker).
+- **VPC**: no lo destruyas para ahorrar; el ahorro real es el Droplet.  
+- **Power off**: ahorra algo de compute; a veces siguen cargos de disco/IP.  
+- **Destroy + snapshot** (recomendado si apagas meses): dejas de pagar el Droplet; pagas solo el snapshot; recuperas con *Create Droplet from snapshot* (sección arriba).  
+- **Snapshot** manual = preferible a Backups automáticos de DO para esta demo.  
+- Managed Database de DO = no lo uses (Postgres ya va en Docker).
 
 ---
 
@@ -294,6 +356,7 @@ Mientras tanto, en CV/LinkedIn: URL + “pido acceso” o solo capturas/vídeo s
 
 ¿Servidor caído / sin IP?
   → Panel DO → Overview (Active?) + Networking
+  → Si hay que recrear: Droplet from snapshot
 
 ¿Otra demo nueva?
   → Mismo project portfolio + mismo VPC (otro Droplet o misma máquina)
