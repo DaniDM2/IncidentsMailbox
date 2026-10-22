@@ -14,7 +14,7 @@ Documento hermano: [portfolio-demo-plan.md](./portfolio-demo-plan.md) (plan de a
 | **Project** | Carpeta para organizar recursos | `portfolio` agrupa tus demos |
 | **Droplet** | Máquina virtual (solo nombre de DO) | Una “casa” / un VPS |
 | **VPC** | Red privada en un datacenter | El “barrio” donde viven los Droplets |
-| **IPv4 pública** | Dirección con la que entras desde Internet | `http://142.93.141.154` |
+| **IPv4 pública** | IP del Droplet (SSH; la app va por Tunnel, no por esta URL) | `142.93.141.154` |
 | **IPv4 privada** | Dirección solo dentro del VPC | `10.110.0.2` (Mailbox ↔ otros recursos DO) |
 
 **Droplet ≠ VPC.** Varios Droplets pueden compartir el mismo VPC. No hace falta un VPC nuevo por cada app.
@@ -33,7 +33,7 @@ En otros proveedores el Droplet se llama VPS, EC2, Cloud Server, etc. El concept
 | IP pública | `142.93.141.154` |
 | IP privada | `10.110.0.2` |
 | App en el servidor | `/opt/mailbox` (Docker Compose) |
-| URL demo | **http://142.93.141.154** |
+| URL demo | **https://incidentsmailbox.danidm2.dev** (Cloudflare Access + Tunnel) |
 | Coste aprox. | ~6 $/mes (+ IVA si aplica) |
 
 ### Qué hay instalado en el Droplet
@@ -41,9 +41,10 @@ En otros proveedores el Droplet se llama VPS, EC2, Cloud Server, etc. El concept
 - Ubuntu 24.04  
 - Swap 2 GB (el plan de 1 GB va justo al construir imágenes)  
 - Docker + Docker Compose  
-- Contenedores: `db` (Postgres), `backend`, `frontend` (nginx en puerto 80)  
-- Firewall UFW: solo **22** (SSH) y **80** (HTTP)  
-- `.env` de demo en `/opt/mailbox/.env` (secretos distintos a tu PC; no está en Git)
+- Contenedores: `db` (Postgres), `backend`, `frontend` (nginx); puertos solo en **127.0.0.1** (Compose)
+- `cloudflared` (Tunnel) → `http://localhost:80`; DNS vía Cloudflare
+- Firewall UFW: solo **22** (SSH); sin 80/443 públicos
+- `.env` de demo en `/opt/mailbox/.env` (secretos distintos a tu PC; no está en Git; `FRONTEND_PORT=80`, `COOKIE_SECURE=true`)
 
 ### Logins demo (seed)
 
@@ -67,8 +68,8 @@ La consola de DigitalOcean administra el **servidor**, no el código de Mailbox.
 | **Activity** | Historial de acciones del Droplet |
 | **Settings** | Nombre, tags; **Destroy** borra la máquina |
 
-Para ver la app: el **navegador** → `http://142.93.141.154`.  
-Para logs/comandos: **SSH** o **Web Console**.
+Para ver la app: el **navegador** → `https://incidentsmailbox.danidm2.dev` (Access).  
+La IP del Droplet **no** debe servir la app. Logs/comandos: **SSH** o **Web Console**.
 
 ---
 
@@ -130,11 +131,11 @@ bash scripts/deploy-droplet.sh
 # Reset DB + seed (borra datos de demo)
 docker compose exec backend npx prisma migrate reset --force
 
-# Health
+# Health (solo en el VPS; no expuesto a Internet)
 curl -s http://127.0.0.1/api/health
 ```
 
-Health público: http://142.93.141.154/api/health
+URL pública: https://incidentsmailbox.danidm2.dev (tras Cloudflare Access).
 
 ### Reseed automático (cron)
 
@@ -154,8 +155,8 @@ Ver: `crontab -l` · Log: `/var/log/mailbox-reseed.log`
 2. SSH con clave ed25519.  
 3. Swap + instalar Docker.  
 4. Subir código a `/opt/mailbox` (el repo GitHub es **privado**; no se pudo `git clone` sin credenciales → se subió un zip del árbol committed).  
-5. Crear `.env` de demo + UFW (22, 80).  
-6. `docker compose up -d --build` (migrate + seed al arrancar el backend).
+5. Crear `.env` de demo (`FRONTEND_PORT=80`, `COOKIE_SECURE=true`) + UFW solo SSH.  
+6. `docker compose up -d --build` + Cloudflare Tunnel (`cloudflared`) al frontend en localhost.
 
 ### Actualizar la app / deploy automático
 
@@ -281,10 +282,15 @@ Mientras tanto, en CV/LinkedIn: URL + “pido acceso” o solo capturas/vídeo s
 
 ```text
 ¿La app responde?
-  → http://142.93.141.154  y  /api/health
+  → https://incidentsmailbox.danidm2.dev (Access)
+  → En el VPS: curl -s http://127.0.0.1/api/health
+  → La IP pública NO debe servir la app
 
 ¿Contenedores mal?
   → SSH → cd /opt/mailbox → docker compose ps / logs
+
+¿Tunnel mal?
+  → systemctl status cloudflared · dashboard Zero Trust → Tunnels
 
 ¿Servidor caído / sin IP?
   → Panel DO → Overview (Active?) + Networking
