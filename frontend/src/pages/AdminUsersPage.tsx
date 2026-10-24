@@ -168,7 +168,7 @@ export function AdminUsersPage({ user }: AdminUsersPageProps) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 pb-16">
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 pt-6 pb-16">
       <p className="mb-2 text-sm font-semibold tracking-wide text-[var(--accent)] uppercase">
         Buzon Incidencias MdE
       </p>

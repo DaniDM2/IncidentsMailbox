@@ -87,6 +87,18 @@ describe("AppHeader", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("uses a sticky header that stays in document flow", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <AppHeader user={demoUsers.citizen} onLoggedOut={onLoggedOut} />
+      </MemoryRouter>,
+    );
+
+    const header = container.querySelector("header");
+    expect(header).toHaveClass("sticky");
+    expect(header).not.toHaveClass("fixed");
+  });
+
   it("logs out when clicking the logout button", async () => {
     const user = userEvent.setup();
 

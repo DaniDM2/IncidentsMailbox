@@ -44,10 +44,13 @@ describe("LoginPage", () => {
     render(<LoginPage onLoggedIn={vi.fn()} />);
 
     const toggle = screen.getByRole("button", { name: /usuarios de prueba/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle.querySelector("[data-demo-chevron]")).toBeInTheDocument();
     expect(screen.queryByText("ciudadano@ciudadano.com")).not.toBeInTheDocument();
 
     await user.click(toggle);
 
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(
       screen.getByRole("button", { name: /usar ciudadano/i }),
     ).toBeInTheDocument();

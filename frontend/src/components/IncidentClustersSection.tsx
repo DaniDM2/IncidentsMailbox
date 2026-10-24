@@ -150,7 +150,7 @@ export function IncidentClustersSection({
     <section
       ref={sectionRef}
       id="clusters"
-      className="mt-8 flex flex-col gap-4 scroll-mt-6"
+      className="mt-8 flex flex-col gap-4 scroll-mt-24"
       aria-labelledby="clusters-heading"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">

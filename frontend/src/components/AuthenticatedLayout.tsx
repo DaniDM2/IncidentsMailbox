@@ -14,9 +14,7 @@ export function AuthenticatedLayout({
   return (
     <>
       <AppHeader user={user} onLoggedOut={onLoggedOut} />
-      <div className="pt-20">
-        <Outlet />
-      </div>
+      <Outlet />
     </>
   );
 }

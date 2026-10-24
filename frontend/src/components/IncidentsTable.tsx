@@ -58,6 +58,11 @@ export function IncidentsTable({
     { kind: "static", key: "address", label: "Dirección" },
   ];
 
+  const sortableColumns = columns.filter(
+    (column): column is Extract<Column, { kind: "sort" }> =>
+      column.kind === "sort",
+  );
+
   const allSelected =
     selectable &&
     incidents.length > 0 &&
@@ -84,109 +89,206 @@ export function IncidentsTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-md border border-[var(--border)]">
-      <table className="min-w-full text-left text-sm">
-        <thead className="border-b border-[var(--border)] bg-[var(--surface-elevated)]">
-          <tr>
-            {selectable && (
-              <th scope="col" className="w-10 px-4 py-3">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-3 md:hidden">
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor="incidents-sort-field"
+            className="mb-1.5 block text-sm font-semibold text-[var(--ink)]"
+          >
+            Ordenar por
+          </label>
+          <select
+            id="incidents-sort-field"
+            value={sortBy}
+            onChange={(event) =>
+              onSort(event.target.value as IncidentSortField)
+            }
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+          >
+            {sortableColumns.map((column) => (
+              <option key={column.field} value={column.field}>
+                {column.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          onClick={() => onSort(sortBy)}
+          aria-label="Cambiar dirección de orden"
+          className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm font-semibold text-[var(--ink)]"
+        >
+          {sortDir === "asc" ? "▲ Asc" : "▼ Desc"}
+        </button>
+        {selectable && (
+          <label className="flex items-center gap-2 text-sm text-[var(--ink)]">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              onChange={toggleAll}
+              aria-label="Seleccionar todas"
+            />
+            Todas
+          </label>
+        )}
+      </div>
+
+      <ul
+        aria-label="Incidencias"
+        className="flex flex-col gap-2 md:hidden"
+      >
+        {incidents.map((incident) => (
+          <li
+            key={incident.id}
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-3"
+          >
+            <div className="flex items-start gap-3">
+              {selectable && (
                 <input
                   type="checkbox"
-                  checked={allSelected}
-                  onChange={toggleAll}
-                  aria-label="Seleccionar todas"
+                  className="mt-1"
+                  checked={selectedIds.has(incident.id)}
+                  onChange={() => toggleOne(incident.id)}
+                  aria-label={`Seleccionar ${incident.title}`}
                 />
-              </th>
-            )}
-            {columns.map((column) => {
-              if (column.kind !== "sort") {
-                return (
-                  <th
-                    key={column.key}
-                    scope="col"
-                    className="px-4 py-3 font-semibold text-[var(--ink)]"
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link
+                    to={`/incidents/${incident.id}`}
+                    className="font-semibold text-[var(--accent)] hover:underline"
                   >
-                    {column.label}
-                  </th>
-                );
-              }
-
-              const indicator = sortIndicator(column.field, sortBy, sortDir);
-
-              return (
-                <th key={column.field} scope="col" className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => onSort(column.field)}
-                    className="inline-flex items-center gap-1 text-left font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
-                  >
-                    <span className="min-w-0">{column.label}</span>
-                    {indicator ? (
-                      <span
-                        className="shrink-0 text-xs leading-none"
-                        aria-hidden="true"
-                      >
-                        {indicator}
-                      </span>
+                    {incident.title}
+                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {showPriorityColumn && incident.priority ? (
+                      <IncidentPriorityBadge priority={incident.priority} />
                     ) : null}
-                  </button>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {incidents.map((incident) => (
-            <tr
-              key={incident.id}
-              className="border-b border-[var(--border)] last:border-b-0"
-            >
+                    <IncidentStatusBadge status={incident.status} />
+                  </div>
+                </div>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  {incident.categoryName ?? "—"}
+                  {showAssigneeColumn
+                    ? ` · ${incident.assigneeName ?? "Sin asignar"}`
+                    : null}
+                </p>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  {incident.address} · {formatDate(incident.createdAt)}
+                </p>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-md border border-[var(--border)] md:block">
+        <table className="min-w-full text-left text-sm">
+          <thead className="border-b border-[var(--border)] bg-[var(--surface-elevated)]">
+            <tr>
               {selectable && (
-                <td className="px-4 py-3">
+                <th scope="col" className="w-10 px-4 py-3">
                   <input
                     type="checkbox"
-                    checked={selectedIds.has(incident.id)}
-                    onChange={() => toggleOne(incident.id)}
-                    aria-label={`Seleccionar ${incident.title}`}
+                    checked={allSelected}
+                    onChange={toggleAll}
+                    aria-label="Seleccionar todas"
                   />
-                </td>
+                </th>
               )}
-              <td className="px-4 py-3">
-                <Link
-                  to={`/incidents/${incident.id}`}
-                  className="font-semibold text-[var(--accent)] hover:underline"
-                >
-                  {incident.title}
-                </Link>
-              </td>
-              <td className="px-4 py-3">
-                <IncidentStatusBadge status={incident.status} />
-              </td>
-              {showPriorityColumn && (
-                <td className="px-4 py-3">
-                  {incident.priority ? (
-                    <IncidentPriorityBadge priority={incident.priority} />
-                  ) : (
-                    "—"
-                  )}
-                </td>
-              )}
-              <td className="px-4 py-3 text-[var(--muted)]">
-                {incident.categoryName ?? "—"}
-              </td>
-              {showAssigneeColumn && (
-                <td className="px-4 py-3 text-[var(--muted)]">
-                  {incident.assigneeName ?? "—"}
-                </td>
-              )}
-              <td className="px-4 py-3 text-[var(--muted)]">
-                {formatDate(incident.createdAt)}
-              </td>
-              <td className="px-4 py-3 text-[var(--muted)]">{incident.address}</td>
+              {columns.map((column) => {
+                if (column.kind !== "sort") {
+                  return (
+                    <th
+                      key={column.key}
+                      scope="col"
+                      className="px-4 py-3 font-semibold text-[var(--ink)]"
+                    >
+                      {column.label}
+                    </th>
+                  );
+                }
+
+                const indicator = sortIndicator(column.field, sortBy, sortDir);
+
+                return (
+                  <th key={column.field} scope="col" className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => onSort(column.field)}
+                      className="inline-flex items-center gap-1 text-left font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
+                    >
+                      <span className="min-w-0">{column.label}</span>
+                      {indicator ? (
+                        <span
+                          className="shrink-0 text-xs leading-none"
+                          aria-hidden="true"
+                        >
+                          {indicator}
+                        </span>
+                      ) : null}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {incidents.map((incident) => (
+              <tr
+                key={incident.id}
+                className="border-b border-[var(--border)] last:border-b-0"
+              >
+                {selectable && (
+                  <td className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(incident.id)}
+                      onChange={() => toggleOne(incident.id)}
+                      aria-label={`Seleccionar ${incident.title}`}
+                    />
+                  </td>
+                )}
+                <td className="px-4 py-3">
+                  <Link
+                    to={`/incidents/${incident.id}`}
+                    className="font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    {incident.title}
+                  </Link>
+                </td>
+                <td className="px-4 py-3">
+                  <IncidentStatusBadge status={incident.status} />
+                </td>
+                {showPriorityColumn && (
+                  <td className="px-4 py-3">
+                    {incident.priority ? (
+                      <IncidentPriorityBadge priority={incident.priority} />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
+                <td className="px-4 py-3 text-[var(--muted)]">
+                  {incident.categoryName ?? "—"}
+                </td>
+                {showAssigneeColumn && (
+                  <td className="px-4 py-3 text-[var(--muted)]">
+                    {incident.assigneeName ?? "—"}
+                  </td>
+                )}
+                <td className="px-4 py-3 text-[var(--muted)]">
+                  {formatDate(incident.createdAt)}
+                </td>
+                <td className="px-4 py-3 text-[var(--muted)]">
+                  {incident.address}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

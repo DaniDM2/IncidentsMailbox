@@ -208,9 +208,10 @@ describe("HomePage", () => {
     expect(
       await screen.findByRole("heading", { name: /incidencias abiertas/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: /incidencias/i })).toBeInTheDocument();
+    expect(screen.getByRole("table", { hidden: true })).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /farola rota/i }),
+      screen.getAllByRole("link", { name: /farola rota/i })[0],
     ).toHaveAttribute("href", "/incidents/i1");
     expect(
       screen.queryByRole("link", { name: /incidencia cerrada/i }),

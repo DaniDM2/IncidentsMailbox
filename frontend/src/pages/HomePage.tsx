@@ -247,7 +247,7 @@ export function HomePage({ user }: HomePageProps) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 pb-16">
+    <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 pt-6 pb-16">
       <p className="mb-4 text-base text-[var(--muted)]">
         Hola, {user.name}.
         {import.meta.env.DEV ? ` Rol: ${roleLabels[user.role]}.` : null}

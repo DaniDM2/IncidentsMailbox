@@ -96,10 +96,17 @@ describe("StaffIncidentsSection", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("table")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Farola rota" })).toBeInTheDocument();
-    expect(screen.getByText("Alumbrado")).toBeInTheDocument();
-    expect(screen.getByText("Plaza 1")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("table", { hidden: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: /incidencias/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: "Farola rota" }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Alumbrado").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Plaza 1").length).toBeGreaterThanOrEqual(1);
   });
 
   it("searches incidents with debounce", async () => {
@@ -155,9 +162,11 @@ describe("StaffIncidentsSection", () => {
       </MemoryRouter>,
     );
 
-    await screen.findByRole("table");
+    await screen.findByRole("table", { hidden: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Título" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Título", hidden: true }),
+    );
 
     await waitFor(() => {
       expect(listIncidents).toHaveBeenCalledWith(
@@ -196,9 +205,11 @@ describe("StaffIncidentsSection", () => {
       </MemoryRouter>,
     );
 
-    await screen.findByRole("table");
+    await screen.findByRole("table", { hidden: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Prioridad" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Prioridad", hidden: true }),
+    );
 
     await waitFor(() => {
       expect(listIncidents).toHaveBeenCalledWith(
@@ -292,7 +303,7 @@ describe("StaffIncidentsSection", () => {
       </MemoryRouter>,
     );
 
-    await screen.findByRole("table");
+    await screen.findByRole("table", { hidden: true });
 
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
 
@@ -465,8 +476,12 @@ describe("StaffIncidentsSection", () => {
       </MemoryRouter>,
     );
 
-    await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar Farola rota" }));
+    await screen.findByRole("table", { hidden: true });
+    fireEvent.click(
+      screen.getAllByRole("checkbox", {
+        name: "Seleccionar Farola rota",
+      })[0],
+    );
 
     expect(
       screen.getByRole("button", { name: "Clasificar seleccionadas (1)" }),

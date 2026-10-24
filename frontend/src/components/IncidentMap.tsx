@@ -78,7 +78,8 @@ function InvalidateSizeOnMount() {
 
 export function IncidentMap(props: IncidentMapProps) {
   const className =
-    props.className ?? "h-80 w-full rounded-md border border-[var(--border)]";
+    props.className ??
+    "h-[40vh] min-h-64 max-h-80 w-full rounded-md border border-[var(--border)] sm:h-80 sm:max-h-none";
   const selected =
     props.mode === "pick" && props.selected
       ? ([props.selected.latitude, props.selected.longitude] as [number, number])

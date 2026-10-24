@@ -125,13 +125,26 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
             type="button"
             aria-expanded={demoOpen}
             onClick={() => setDemoOpen((open) => !open)}
-            className="text-sm font-semibold text-[var(--accent-secondary)] hover:underline"
+            className="flex w-full items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-3 text-left text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--accent)]"
           >
             Usuarios de prueba
+            <svg
+              data-demo-chevron
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className={`h-4 w-4 shrink-0 text-[var(--muted)] transition-transform ${demoOpen ? "rotate-180" : ""}`}
+            >
+              <path
+                fillRule="evenodd"
+                d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 10.94l3.71-3.71a.75.75 0 1 1 1.06 1.06l-4.24 4.24a.75.75 0 0 1-1.06 0L5.21 8.29a.75.75 0 0 1 .02-1.08Z"
+                clipRule="evenodd"
+              />
+            </svg>
           </button>
 
           {demoOpen && (
-            <ul className="mt-4 flex flex-col gap-2">
+            <ul className="mt-3 flex flex-col gap-2">
               {DEMO_USERS.map((demoUser) => (
                 <li key={demoUser.email}>
                   <button
