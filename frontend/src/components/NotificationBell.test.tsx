@@ -121,6 +121,27 @@ describe("NotificationBell", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the panel within the viewport on small screens", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "1 notificaciones sin leer" }),
+    );
+
+    const panel = await screen.findByRole("dialog", {
+      name: "Notificaciones",
+    });
+    expect(panel.className).toMatch(/\bfixed\b/);
+    expect(panel.className).toMatch(/\binset-x-3\b/);
+    expect(panel.className).toMatch(/\bsm:absolute\b/);
+  });
+
   it("hides mark all read when there are 2 or fewer unread", async () => {
     const user = userEvent.setup();
     listNotifications.mockResolvedValue([

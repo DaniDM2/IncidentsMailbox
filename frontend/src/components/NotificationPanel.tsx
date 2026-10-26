@@ -52,9 +52,9 @@ export function NotificationPanel({
       id={id}
       role="dialog"
       aria-label="Notificaciones"
-      className="absolute right-0 z-[1200] mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] shadow-sm"
+      className="fixed inset-x-3 top-16 z-[1200] flex max-h-[calc(100dvh-4.5rem)] w-auto flex-col overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] shadow-sm sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:max-h-[min(28rem,70vh)] sm:w-[min(22rem,calc(100vw-1.5rem))]"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
         <h2 className="text-base font-semibold text-[var(--ink)]">
           Notificaciones
         </h2>
@@ -71,7 +71,7 @@ export function NotificationPanel({
       </div>
 
       {unreadCount > 0 && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-2">
           <span className="text-sm text-[var(--muted)]">
             {unreadCount} sin leer
           </span>
@@ -88,12 +88,12 @@ export function NotificationPanel({
       )}
 
       {error && (
-        <p className="px-4 py-2 text-sm text-[var(--bad)]" role="alert">
+        <p className="shrink-0 px-4 py-2 text-sm text-[var(--bad)]" role="alert">
           {error}
         </p>
       )}
 
-      <div className="max-h-[min(24rem,70vh)] overflow-y-auto px-4 py-2">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2">
         {loading ? (
           <p className="py-3 text-sm text-[var(--muted)]">
             Cargando notificaciones…
@@ -113,7 +113,7 @@ export function NotificationPanel({
                     notification.readAt ? "opacity-70" : ""
                   }`}
                 >
-                  <p className="text-sm font-semibold text-[var(--ink)]">
+                  <p className="break-words text-sm font-semibold text-[var(--ink)]">
                     {notification.message}
                   </p>
                   <p className="mt-1 text-xs text-[var(--muted)]">

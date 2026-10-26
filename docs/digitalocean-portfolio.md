@@ -314,20 +314,44 @@ Puedes usar **New Droplet** ahí; quedará en esa red. También puedes crearlo d
 
 ---
 
-## 9. Seguridad y portfolio (checklist)
+## 9. Cloudflare Access (invitados y aprobación)
 
-Estado actual: la demo es **HTTP abierto** a Internet (cualquiera con la IP puede entrar). Vale para pruebas tuyas; para reclutadores conviene el muro de invitados.
+La demo pública es `https://incidentsmailbox.danidm2.dev`, protegida por **Zero Trust → Access** (detalle del plan en [portfolio-demo-plan.md](./portfolio-demo-plan.md)).
 
-Pendiente recomendado (detalle en [portfolio-demo-plan.md](./portfolio-demo-plan.md)):
+### Políticas de la app `incidentsmailbox`
 
-1. Dominio (p. ej. `mailbox-demo.tudominio.com`) → DNS en Cloudflare.  
-2. **Cloudflare Access** (emails invitados) delante de la app.  
-3. Opcional: Tunnel o proxy HTTPS; entonces `COOKIE_SECURE=true`.  
-4. Opcional: `GROQ_API_KEY` en `/opt/mailbox/.env` y reiniciar compose.  
+| Política | Quién | Comportamiento |
+|---|---|---|
+| **Allow owner** | Tu email (`daniel17ochoa@gmail.com`) | Entras sin pedir aprobación (IdP Cloudflare o OTP) |
+| **Allow guests** | Everyone / emails invitados | OTP + justificación + **temporary auth** (tú apruebas por mail) |
+
+Flujo del invitado: abre la URL → email + PIN → justificación → tú recibes *Access requested to incidentsmailbox* → **Review access request** → eliges duración (máx. 24 h) → entra a Mailbox → login seed del README.
+
+### App Launcher (obligatorio para aprobar)
+
+Cloudflare exige que el **aprobador** esté autenticado en Access. Si no tienes sesión activa al pulsar *Review access request*, Access comprueba la política del **App Launcher**. Si el App Launcher no tiene política → error:
+
+> Configuration error — The App Launcher is not configured for your organization.
+
+No es un fallo del email del invitado: es la configuración de Zero Trust. Doc oficial: [Temporary authentication](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/temporary-auth/) (nota sobre App Launcher).
+
+**Configurar una vez:**
+
+1. Zero Trust → **Access controls** → **Access settings** → **Manage your App Launcher**.  
+2. En políticas: añade **Allow owner** (no uses *Allow guests*: tiene temp auth y abriría el launcher a cualquiera).  
+3. Guarda. Dominio típico: `royal-dust-848d.cloudflareaccess.com`.
+
+**Si el enlace del mail falla otra vez:** ábrelo en el navegador normal (no la vista in-app de Gmail/WhatsApp), o entra antes a la demo como owner para tener sesión Access y reintenta.
+
+### Checklist portfolio / seguridad
+
+1. Dominio + Access + Tunnel ✅ (`incidentsmailbox.danidm2.dev`).  
+2. **App Launcher** con política *Allow owner* ✅ (necesario para aprobar invitados).  
+3. `COOKIE_SECURE=true` en el Droplet ✅.  
+4. Opcional: `GROQ_API_KEY` en `/opt/mailbox/.env` y rebuild/restart compose.  
 5. No subir `.env` ni claves SSH al repo.  
 6. Aviso en portfolio: “Demo, datos ficticios, no servicio oficial del ayuntamiento”.
 
-Mientras tanto, en CV/LinkedIn: URL + “pido acceso” o solo capturas/vídeo si no quieres la IP pública indexada.
 
 ---
 
@@ -356,6 +380,10 @@ Mientras tanto, en CV/LinkedIn: URL + “pido acceso” o solo capturas/vídeo s
 ¿Tunnel mal?
   → systemctl status cloudflared · dashboard Zero Trust → Tunnels
 
+¿*Review access request* → "App Launcher is not configured"?
+  → Zero Trust → Access settings → App Launcher → política Allow owner
+  → Abrir el enlace en navegador (no in-app mail); o sesión Access activa
+
 ¿Servidor caído / sin IP?
   → Panel DO → Overview (Active?) + Networking
   → Si hay que recrear: Droplet from snapshot
@@ -372,4 +400,5 @@ Mientras tanto, en CV/LinkedIn: URL + “pido acceso” o solo capturas/vídeo s
 - **Passphrase**: contraseña extra de la clave privada; `ssh-add` evita pedirla cada vez.  
 - **Docker Compose**: varios contenedores (web, API, DB) definidos en un YAML.  
 - **Seed**: datos de demo al arrancar/resetear la DB.  
-- **UFW**: firewall dentro de Ubuntu (puertos abiertos en la máquina).
+- **UFW**: firewall dentro de Ubuntu (puertos abiertos en la máquina).  
+- **App Launcher**: portal Access (`*.cloudflareaccess.com`); su política hace falta para autenticar al aprobador de temporary auth.
