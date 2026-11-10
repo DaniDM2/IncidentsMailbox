@@ -379,6 +379,7 @@ No es un fallo del email del invitado: es la configuración de Zero Trust. Doc o
 
 ¿Tunnel mal?
   → systemctl status cloudflared · dashboard Zero Trust → Tunnels
+  en el droplet VM -> sudo systemctl restart cloudflared
 
 ¿*Review access request* → "App Launcher is not configured"?
   → Zero Trust → Access settings → App Launcher → política Allow owner
