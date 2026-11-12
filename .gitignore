@@ -4,6 +4,7 @@ build/
 .env
 .env.local
 *.log
+k6/results/
 .DS_Store
 coverage/
 .vite/

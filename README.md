@@ -109,3 +109,7 @@ Sin API key la app funciona; clasificar/reagrupar con IA responde 503.
 ## Health
 
 `GET /api/health` → `{ status, database }`. Si PostgreSQL falla: HTTP `503`.
+
+## Prueba de carga (k6)
+
+Sesiones concurrentes (mix ciudadano/staff) en local y en el Droplet: [k6/README.md](k6/README.md).
